@@ -3,7 +3,62 @@
 const { esc, fmtINR, fmtDate, fmtDay, adminLayout } = require('./layout');
 const { statusPill } = require('./user');
 
+function adminLoginPage({ settings, error = '', mobile = '' }) {
+  return `<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin Console Sign In · ${esc(settings.site_name)}</title>
+<link rel="icon" type="image/png" href="/assets/img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/app.css?v=30">
+</head>
+<body class="adm-login-body">
+  <div class="adm-login-wrap">
+    <div class="adm-login-card">
+      <div class="adm-login-head">
+        <img src="/assets/img/logo.png" alt="${esc(settings.site_name)}">
+        <div>
+          <span class="adm-login-badge">CONTROL CENTER</span>
+          <h1>${esc(settings.site_name)}</h1>
+        </div>
+      </div>
+      <p class="adm-login-sub">Authorized administrator access only. Sign in with your admin credentials to manage orders, settlements, and gateway settings.</p>
+      ${error ? `<div class="alert alert-bad">${esc(error)}</div>` : ''}
+      <form method="post" action="/admin/login">
+        <div class="field">
+          <label for="adm_mobile">Admin Mobile / ID</label>
+          <input id="adm_mobile" name="mobile" type="tel" inputmode="numeric" placeholder="9999999999" value="${esc(mobile)}" required autocomplete="username">
+        </div>
+        <div class="field">
+          <label for="adm_password">Password</label>
+          <div class="pw">
+            <input id="adm_password" name="password" type="password" required autocomplete="current-password" placeholder="Enter admin password">
+            <button type="button">Show</button>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-block adm-login-btn" type="submit">Sign In to Console →</button>
+      </form>
+      <div class="adm-login-foot">
+        <span>256-bit Encrypted</span>
+        <span>·</span>
+        <span>CSRF Protected</span>
+        <span>·</span>
+        <span>Role Verified</span>
+      </div>
+    </div>
+  </div>
+<script src="/assets/js/app.js?v=25"></script>
+</body>
+</html>`;
+}
+
 function adminDashboard({ settings, user, csrfToken, stats, recentPayments, recentWithdrawals }) {
+  const netFlow = Number(stats.totalDeposited || 0) - Number(stats.totalWithdrawn || 0);
   return adminLayout({
     title: 'Dashboard',
     settings,
@@ -11,30 +66,37 @@ function adminDashboard({ settings, user, csrfToken, stats, recentPayments, rece
     csrfToken,
     active: 'dash',
     body: `
-      <div class="adminbar">
-        <div>
-          <h1>Admin dashboard</h1>
-          <div class="small muted">Mode: <b>${settings.demo_mode === '1' ? 'Demo / Sandbox' : 'Live'}</b> · Fulfillment: <b>${esc(settings.fulfillment_mode.toUpperCase())}</b></div>
+      <section class="hero adm-hero">
+        <div class="hero-top">
+          <div class="lbl">Net Platform Flow (Deposits − Withdrawals)</div>
+          <span class="hero-badge"><i></i> Real-Time Telemetry</span>
         </div>
-        <div class="inline-acts">
-          <form method="post" action="/admin/orders/generate" style="margin:0">
+        <div class="big">${fmtINR(netFlow)}</div>
+        <div class="hero-divider"></div>
+        <div class="hero-metrics-clean">
+          <div class="hmc"><span>Today Deposits</span><b>${fmtINR(stats.todayDeposited || 0)}</b></div>
+          <div class="hmc"><span>Today Commissions</span><b>${fmtINR(stats.todayCommission || 0)}</b></div>
+          <div class="hmc"><span>Today Withdrawals</span><b>${fmtINR(stats.todayWithdrawn || 0)}</b></div>
+        </div>
+        <div class="acts" style="max-width:520px">
+          <form method="post" action="/admin/orders/generate" style="margin:0;flex:1">
             <input type="hidden" name="_csrf" value="${esc(csrfToken)}">
             <input type="hidden" name="count" value="10">
-            <button class="btn btn-primary btn-sm" type="submit">+ Generate 10 orders</button>
+            <button class="btn btn-primary btn-block" type="submit">+ Generate 10 Orders</button>
           </form>
-          <a class="btn btn-sm" href="/admin/settings">Settings</a>
+          <a class="btn" href="/admin/reports" style="flex:1">Open Full Reports →</a>
         </div>
-      </div>
+      </section>
 
       <div class="grid kpis">
-        <div class="kpi"><div class="kl">Total users</div><div class="kv-num">${stats.users}</div><div class="ks">${stats.activeUsers} active</div></div>
-        <div class="kpi"><div class="kl">Open orders</div><div class="kv-num">${stats.openOrders}</div><div class="ks">${stats.processingOrders} processing</div></div>
-        <div class="kpi"><div class="kl">Pending payments</div><div class="kv-num" style="color:var(--amber)">${stats.pendingPayments}</div><div class="ks">${fmtINR(stats.pendingPaymentsAmt)}</div></div>
-        <div class="kpi"><div class="kl">Pending withdraws</div><div class="kv-num" style="color:var(--amber)">${stats.pendingWithdraws}</div><div class="ks">${fmtINR(stats.pendingWithdrawsAmt)}</div></div>
-        <div class="kpi"><div class="kl">Total deposited</div><div class="kv-num amt-in">${fmtINR(stats.totalDeposited)}</div><div class="ks">Completed orders: ${stats.completedOrders}</div></div>
-        <div class="kpi"><div class="kl">Commission paid</div><div class="kv-num amt-in">${fmtINR(stats.totalCommission)}</div><div class="ks">All users</div></div>
-        <div class="kpi"><div class="kl">Total withdrawn</div><div class="kv-num">${fmtINR(stats.totalWithdrawn)}</div><div class="ks">Approved payouts</div></div>
-        <div class="kpi"><div class="kl">Referral payouts</div><div class="kv-num">${fmtINR(stats.totalReferrals)}</div><div class="ks">Join + order rewards</div></div>
+        <div class="kpi"><div class="kl">Total Users</div><div class="kv-num">${stats.users}</div><div class="ks">${stats.activeUsers} active accounts</div></div>
+        <div class="kpi"><div class="kl">Open Orders</div><div class="kv-num">${stats.openOrders}</div><div class="ks">${stats.processingOrders} processing now</div></div>
+        <div class="kpi"><div class="kl">Pending Payments</div><div class="kv-num" style="color:var(--amber)">${stats.pendingPayments}</div><div class="ks">${fmtINR(stats.pendingPaymentsAmt)} awaiting</div></div>
+        <div class="kpi"><div class="kl">Pending Withdrawals</div><div class="kv-num" style="color:var(--amber)">${stats.pendingWithdraws}</div><div class="ks">${fmtINR(stats.pendingWithdrawsAmt)} held</div></div>
+        <div class="kpi"><div class="kl">Total Deposited</div><div class="kv-num amt-in">${fmtINR(stats.totalDeposited)}</div><div class="ks">${stats.completedOrders} completed orders</div></div>
+        <div class="kpi"><div class="kl">Commissions Paid</div><div class="kv-num amt-in">${fmtINR(stats.totalCommission)}</div><div class="ks">All merchant tiers</div></div>
+        <div class="kpi"><div class="kl">Total Withdrawn</div><div class="kv-num">${fmtINR(stats.totalWithdrawn)}</div><div class="ks">Approved payouts</div></div>
+        <div class="kpi"><div class="kl">Referral Payouts</div><div class="kv-num">${fmtINR(stats.totalReferrals)}</div><div class="ks">Join + order bonuses</div></div>
       </div>
 
       <div class="form-grid cols2">
@@ -392,11 +454,11 @@ function adminUsersPage({ settings, user, csrfToken, users, q = '', msg = '', er
 
 function adminSourcesPage({ settings, user, csrfToken, sources, msg = '', error = '' }) {
   return adminLayout({
-    title: 'Sources',
+    title: 'Order Sources',
     settings,
     user,
     csrfToken,
-    active: 'orders',
+    active: 'sources',
     body: `
       <div class="adminbar">
         <h1>Order sources</h1>
@@ -586,8 +648,137 @@ function adminSettingsPage({ settings, user, csrfToken, msg = '', baseUrl = '' }
   });
 }
 
+function adminReportsPage({ settings, user, csrfToken, summary, bySource, daily, recentTx }) {
+  const maxVol = Math.max(1, ...bySource.map((s) => Number(s.volume || 0)));
+  return adminLayout({
+    title: 'Reports & Analytics',
+    settings,
+    user,
+    csrfToken,
+    active: 'reports',
+    body: `
+      <div class="adminbar">
+        <div>
+          <h1>Reports &amp; Analytics</h1>
+          <div class="small muted">Detailed revenue, merchant source performance, daily cashflow, and full ledger audit.</div>
+        </div>
+        <div class="inline-acts">
+          <a class="btn btn-sm" href="/admin/reports/export?type=transactions">Export Ledger CSV</a>
+          <a class="btn btn-sm" href="/admin/reports/export?type=payments">Payments CSV</a>
+          <a class="btn btn-sm" href="/admin/reports/export?type=withdrawals">Withdrawals CSV</a>
+          <a class="btn btn-sm btn-primary" href="/admin/reports/export?type=users">Users CSV</a>
+        </div>
+      </div>
+
+      <div class="grid kpis">
+        <div class="kpi"><div class="kl">Gross Deposits</div><div class="kv-num amt-in">${fmtINR(summary.totalDeposited)}</div><div class="ks">${summary.successOrders} completed orders</div></div>
+        <div class="kpi"><div class="kl">Net Platform Flow</div><div class="kv-num">${fmtINR(summary.netFlow)}</div><div class="ks">Deposits − Withdrawals</div></div>
+        <div class="kpi"><div class="kl">Commissions Paid</div><div class="kv-num amt-in">${fmtINR(summary.totalCommission)}</div><div class="ks">Avg Order: ${fmtINR(summary.avgOrder)}</div></div>
+        <div class="kpi"><div class="kl">Success Rate</div><div class="kv-num">${summary.successRate}%</div><div class="ks">${summary.failedOrders} failed / expired</div></div>
+      </div>
+
+      <div class="pagehead" style="margin-top:18px"><h2>Merchant Source Performance</h2><span class="pill pill-blue">${bySource.length} sources</span></div>
+      <div class="tablewrap" style="margin-bottom:20px">
+        <table>
+          <thead>
+            <tr>
+              <th>Source</th>
+              <th>Total Orders</th>
+              <th>Completed</th>
+              <th>Completed Volume</th>
+              <th>Commission Paid</th>
+              <th style="min-width:160px">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${bySource.map((s) => {
+              const pct = Math.round((Number(s.volume || 0) / maxVol) * 100);
+              return `
+              <tr>
+                <td>
+                  <div style="display:flex;align-items:center;gap:10px">
+                    ${s.logo ? `<img src="${esc(s.logo)}" alt="${esc(s.name)}" class="av logo" style="width:32px;height:32px;border-radius:8px;object-fit:cover">` : ''}
+                    <b>${esc(s.name)}</b>
+                  </div>
+                </td>
+                <td>${s.total_orders}</td>
+                <td>${s.completed_orders}</td>
+                <td><b>${fmtINR(s.volume)}</b></td>
+                <td class="amt-in">+${fmtINR(s.comm_paid)}</td>
+                <td>
+                  <div class="rep-bar"><i style="width:${pct}%"></i></div>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagehead"><h2>Daily Cashflow (Last 14 Days)</h2></div>
+      <div class="tablewrap" style="margin-bottom:20px">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Deposits</th>
+              <th>Commissions</th>
+              <th>Withdrawals</th>
+              <th>Refunds</th>
+              <th>Referrals</th>
+              <th>Net Flow</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${daily.length ? daily.map((d) => `
+              <tr>
+                <td class="mono">${esc(d.day)}</td>
+                <td class="amt-in">+${fmtINR(d.deposits)}</td>
+                <td class="amt-in">+${fmtINR(d.commissions)}</td>
+                <td class="amt-out">-${fmtINR(d.withdrawals)}</td>
+                <td>${fmtINR(d.refunds)}</td>
+                <td>${fmtINR(d.referrals)}</td>
+                <td><b>${fmtINR(d.deposits - d.withdrawals)}</b></td>
+              </tr>`).join('') : `<tr><td colspan="7" class="muted" style="text-align:center;padding:20px">No ledger activity recorded yet.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagehead"><h2>Recent Ledger Audit Feed</h2><span class="pill pill-muted">Latest 30</span></div>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>User</th>
+              <th>Type</th>
+              <th>Amount</th>
+              <th>Balance After</th>
+              <th>Reference</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${recentTx.length ? recentTx.map((t) => `
+              <tr>
+                <td class="small muted">${fmtDate(t.created_at)}</td>
+                <td><b>${esc(t.user_name)}</b><div class="muted small">${esc(t.user_mobile)}</div></td>
+                <td><span class="pill pill-blue">${esc(String(t.type).toUpperCase())}</span></td>
+                <td class="${t.direction === 'in' ? 'amt-in' : 'amt-out'}"><b>${t.direction === 'in' ? '+' : '-'}${fmtINR(t.amount)}</b></td>
+                <td class="mono">${fmtINR(t.balance_after)}</td>
+                <td class="mono small">${esc(t.ref_id || '—')}</td>
+                <td class="small muted">${esc(t.description)}</td>
+              </tr>`).join('') : `<tr><td colspan="7" class="muted" style="text-align:center;padding:20px">No transactions yet.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `
+  });
+}
+
 module.exports = {
+  adminLoginPage,
   adminDashboard,
+  adminReportsPage,
   adminOrdersPage,
   adminPaymentsPage,
   adminWithdrawalsPage,

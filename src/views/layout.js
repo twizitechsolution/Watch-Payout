@@ -59,7 +59,9 @@ const ICONS = {
   file: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>`,
   logout: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>`,
   camera: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`,
-  gear: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>`
+  gear: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>`,
+  chart: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></svg>`,
+  layers: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7l10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>`
 };
 
 function htmlHead(title, csrfToken = '') {
@@ -75,7 +77,7 @@ function htmlHead(title, csrfToken = '') {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/app.css?v=28">
+<link rel="stylesheet" href="/assets/css/app.css?v=30">
 <script>try{var t=localStorage.getItem('bz_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>`;
 }
@@ -157,40 +159,80 @@ function appLayout({ title, settings, user, csrfToken, active = 'home', body }) 
 }
 
 function adminLayout({ title, settings, user, csrfToken, active = 'dash', body }) {
-  const nav = [
-    { key: 'dash', href: '/admin', label: 'Dashboard', icon: ICONS.dash },
-    { key: 'orders', href: '/admin/orders', label: 'Orders', icon: ICONS.orders },
-    { key: 'payments', href: '/admin/payments', label: 'Payments', icon: ICONS.pay },
-    { key: 'withdrawals', href: '/admin/withdrawals', label: 'Withdraws', icon: ICONS.up },
-    { key: 'users', href: '/admin/users', label: 'Users', icon: ICONS.users },
-    { key: 'settings', href: '/admin/settings', label: 'Settings', icon: ICONS.gear }
+  const sections = [
+    {
+      label: 'Overview',
+      items: [
+        { key: 'dash', href: '/admin', label: 'Dashboard', icon: ICONS.dash },
+        { key: 'reports', href: '/admin/reports', label: 'Reports & Analytics', icon: ICONS.chart }
+      ]
+    },
+    {
+      label: 'Operations',
+      items: [
+        { key: 'orders', href: '/admin/orders', label: 'Orders', icon: ICONS.orders },
+        { key: 'sources', href: '/admin/sources', label: 'Order Sources', icon: ICONS.layers },
+        { key: 'payments', href: '/admin/payments', label: 'Payments', icon: ICONS.pay },
+        { key: 'withdrawals', href: '/admin/withdrawals', label: 'Withdrawals', icon: ICONS.up }
+      ]
+    },
+    {
+      label: 'Management',
+      items: [
+        { key: 'users', href: '/admin/users', label: 'Users', icon: ICONS.users },
+        { key: 'settings', href: '/admin/settings', label: 'Settings & Gateway', icon: ICONS.gear }
+      ]
+    }
   ];
-  return `${htmlHead(`${title} · Admin · ${settings.site_name}`, csrfToken)}
-<body class="app admin">
-<header class="topbar">
-  <a class="brand" href="/admin">
+  const wpOn = settings.watchpay_enabled === '1' && settings.watchpay_api_key && settings.watchpay_api_secret;
+  return `${htmlHead(`${title} · Admin Console · ${settings.site_name}`, csrfToken)}
+<body class="app admin adm-pro">
+<aside class="adm-side" aria-label="Admin Navigation">
+  <a class="adm-brand" href="/admin">
     <img src="/assets/img/logo.png" alt="${esc(settings.site_name)}">
-    <span>${esc(settings.site_name)} <span class="pill pill-blue" style="margin-left:4px">ADMIN</span></span>
+    <div>
+      <div class="adm-bname">${esc(settings.site_name)}</div>
+      <div class="adm-bsub">Control Center</div>
+    </div>
   </a>
+  <div class="adm-nav">
+    ${sections.map((sec) => `
+      <div class="adm-sec-lbl">${esc(sec.label)}</div>
+      ${sec.items.map((n) => `<a href="${n.href}" class="${active === n.key ? 'on' : ''}">${n.icon}<span>${n.label}</span></a>`).join('')}
+    `).join('')}
+  </div>
+  <div class="adm-side-foot">
+    <div class="adm-user">
+      <div class="adm-uav">${esc((user.name || 'A').charAt(0).toUpperCase())}</div>
+      <div>
+        <div class="adm-uname">${esc(user.name)}</div>
+        <div class="adm-urole">Administrator</div>
+      </div>
+    </div>
+  </div>
+</aside>
+<header class="topbar adm-topbar">
+  <div class="adm-crumb">
+    <span class="adm-ctop">Admin Console</span>
+    <span class="adm-csep">/</span>
+    <span class="adm-ccur">${esc(title)}</span>
+  </div>
   <div class="tools">
-    <a class="btn btn-sm" href="/admin/sources">Sources</a>
-    <a class="btn btn-sm" href="/">User view</a>
+    <span class="pill ${wpOn ? 'pill-ok' : 'pill-muted'}">${wpOn ? '● WatchPay Live' : '● Manual Mode'}</span>
+    <a class="btn btn-sm" href="/" target="_blank">User App</a>
     <button class="iconbtn" id="themeToggle" type="button" aria-label="Switch theme">
       <span class="i-sun">${ICONS.sun}</span>
       <span class="i-moon">${ICONS.moon}</span>
     </button>
-    <form method="post" action="/logout" style="margin:0">
+    <form method="post" action="/admin/logout" style="margin:0">
       <input type="hidden" name="_csrf" value="${esc(csrfToken)}">
       <button class="btn btn-danger btn-sm" type="submit">Log out</button>
     </form>
   </div>
 </header>
-<main>
+<main class="adm-main">
   ${body}
 </main>
-<nav class="bottomnav" aria-label="Admin">
-  ${nav.map((n) => `<a href="${n.href}" class="${active === n.key ? 'on' : ''}">${n.icon}<span>${n.label}</span></a>`).join('\n  ')}
-</nav>
 <script src="/assets/js/app.js?v=25"></script>
 </body>
 </html>`;

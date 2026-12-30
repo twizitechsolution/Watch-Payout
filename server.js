@@ -386,9 +386,41 @@ async function handleRequest(req, res) {
     return redirect(res, '/login', { 'Set-Cookie': `${SESSION_COOKIE}=; HttpOnly; Path=/; Max-Age=0` });
   }
 
+  // Dedicated Admin Login & Logout (separate from user /login)
+  if (pathname === '/admin/login') {
+    if (method === 'GET') {
+      if (auth && auth.user.role === 'admin') return redirect(res, '/admin');
+      return sendHTML(res, 200, adminViews.adminLoginPage({ settings }));
+    }
+    if (method === 'POST') {
+      const body = await readBody(req);
+      const mobile = normalizeMobile(body.mobile);
+      const password = body.password || '';
+      const row = db.prepare('SELECT * FROM users WHERE mobile = ?').get(mobile);
+      if (!row || !verifyPassword(password, row.password_hash)) {
+        return sendHTML(res, 401, adminViews.adminLoginPage({ settings, error: 'Invalid admin credentials.', mobile }));
+      }
+      if (row.role !== 'admin') {
+        return sendHTML(res, 403, adminViews.adminLoginPage({ settings, error: 'Administrator access required for this console.', mobile }));
+      }
+      if (row.status === 'suspended') {
+        return sendHTML(res, 403, adminViews.adminLoginPage({ settings, error: 'This administrator account is suspended.', mobile }));
+      }
+      const { token } = createSession(row.id);
+      const cookie = `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_TTL}`;
+      return redirect(res, '/admin', { 'Set-Cookie': cookie });
+    }
+  }
+
+  if (pathname === '/admin/logout' && method === 'POST') {
+    if (auth) db.prepare('DELETE FROM sessions WHERE token = ?').run(auth.sessionToken);
+    return redirect(res, '/admin/login', { 'Set-Cookie': `${SESSION_COOKIE}=; HttpOnly; Path=/; Max-Age=0` });
+  }
+
   // Require auth for all remaining routes
   if (!auth) {
     if (pathname.startsWith('/api/')) return sendJSON(res, 401, { ok: false, login: true });
+    if (pathname.startsWith('/admin')) return redirect(res, '/admin/login');
     return redirect(res, '/login');
   }
 
@@ -830,6 +862,7 @@ async function handleRequest(req, res) {
 
     if (pathname === '/admin' && method === 'GET') {
       const t = nowSec();
+      const dayStart = Math.floor(new Date().setHours(0, 0, 0, 0) / 1000);
       const stats = {
         users: db.prepare('SELECT COUNT(*) AS c FROM users').get().c,
         activeUsers: db.prepare("SELECT COUNT(*) AS c FROM users WHERE status = 'active'").get().c,
@@ -843,7 +876,10 @@ async function handleRequest(req, res) {
         totalDeposited: db.prepare('SELECT COALESCE(SUM(total_deposited), 0) AS s FROM users').get().s,
         totalCommission: db.prepare('SELECT COALESCE(SUM(commission_earned), 0) AS s FROM users').get().s,
         totalWithdrawn: db.prepare('SELECT COALESCE(SUM(total_withdrawn), 0) AS s FROM users').get().s,
-        totalReferrals: db.prepare("SELECT COALESCE(SUM(amount), 0) AS s FROM transactions WHERE type = 'referral'").get().s
+        totalReferrals: db.prepare("SELECT COALESCE(SUM(amount), 0) AS s FROM transactions WHERE type = 'referral'").get().s,
+        todayDeposited: db.prepare("SELECT COALESCE(SUM(amount), 0) AS s FROM transactions WHERE type = 'deposit' AND created_at >= ?").get(dayStart).s,
+        todayCommission: db.prepare("SELECT COALESCE(SUM(amount), 0) AS s FROM transactions WHERE type = 'commission' AND created_at >= ?").get(dayStart).s,
+        todayWithdrawn: db.prepare("SELECT COALESCE(SUM(amount), 0) AS s FROM transactions WHERE type = 'withdrawal' AND created_at >= ?").get(dayStart).s
       };
       const recentPayments = db.prepare(`
         SELECT p.*, u.name AS user_name
@@ -856,6 +892,80 @@ async function handleRequest(req, res) {
         WHERE w.status = 'pending' ORDER BY w.id DESC LIMIT 6
       `).all();
       return sendHTML(res, 200, adminViews.adminDashboard({ settings, user, csrfToken, stats, recentPayments, recentWithdrawals }));
+    }
+
+    if (pathname === '/admin/reports' && method === 'GET') {
+      const totalDeposited = db.prepare('SELECT COALESCE(SUM(total_deposited), 0) AS s FROM users').get().s;
+      const totalWithdrawn = db.prepare('SELECT COALESCE(SUM(total_withdrawn), 0) AS s FROM users').get().s;
+      const totalCommission = db.prepare('SELECT COALESCE(SUM(commission_earned), 0) AS s FROM users').get().s;
+      const successOrders = db.prepare("SELECT COUNT(*) AS c FROM orders WHERE status = 'success'").get().c;
+      const failedOrders = db.prepare("SELECT COUNT(*) AS c FROM orders WHERE status IN ('failed', 'expired')").get().c;
+      const avgOrder = db.prepare("SELECT COALESCE(AVG(amount), 0) AS a FROM orders WHERE status = 'success'").get().a;
+      const totalAttempts = successOrders + failedOrders;
+      const summary = {
+        totalDeposited,
+        netFlow: round2(totalDeposited - totalWithdrawn),
+        totalCommission,
+        successOrders,
+        failedOrders,
+        avgOrder: round2(avgOrder),
+        successRate: totalAttempts > 0 ? Math.round((successOrders / totalAttempts) * 100) : 0
+      };
+      const bySource = db.prepare(`
+        SELECT s.name, s.logo,
+               COUNT(o.id) AS total_orders,
+               SUM(CASE WHEN o.status = 'success' THEN 1 ELSE 0 END) AS completed_orders,
+               COALESCE(SUM(CASE WHEN o.status = 'success' THEN o.amount ELSE 0 END), 0) AS volume,
+               COALESCE(SUM(CASE WHEN o.status = 'success' THEN o.commission ELSE 0 END), 0) AS comm_paid
+        FROM sources s
+        LEFT JOIN orders o ON o.source_id = s.id
+        GROUP BY s.id
+        ORDER BY volume DESC, total_orders DESC
+      `).all();
+      const daily = db.prepare(`
+        SELECT date(created_at, 'unixepoch', 'localtime') AS day,
+               COALESCE(SUM(CASE WHEN type = 'deposit' THEN amount ELSE 0 END), 0) AS deposits,
+               COALESCE(SUM(CASE WHEN type = 'commission' THEN amount ELSE 0 END), 0) AS commissions,
+               COALESCE(SUM(CASE WHEN type = 'withdrawal' THEN amount ELSE 0 END), 0) AS withdrawals,
+               COALESCE(SUM(CASE WHEN type = 'refund' THEN amount ELSE 0 END), 0) AS refunds,
+               COALESCE(SUM(CASE WHEN type = 'referral' THEN amount ELSE 0 END), 0) AS referrals
+        FROM transactions
+        GROUP BY day
+        ORDER BY day DESC
+        LIMIT 14
+      `).all();
+      const recentTx = db.prepare(`
+        SELECT t.*, u.name AS user_name, u.mobile AS user_mobile
+        FROM transactions t JOIN users u ON u.id = t.user_id
+        ORDER BY t.id DESC LIMIT 30
+      `).all();
+      return sendHTML(res, 200, adminViews.adminReportsPage({ settings, user, csrfToken, summary, bySource, daily, recentTx }));
+    }
+
+    if (pathname === '/admin/reports/export' && method === 'GET') {
+      const type = String(u.searchParams.get('type') || 'transactions');
+      const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+      let rows = [];
+      let headers = [];
+      if (type === 'users') {
+        headers = ['id', 'name', 'mobile', 'role', 'status', 'ref_code', 'available_balance', 'hold_balance', 'commission_earned', 'total_deposited', 'total_withdrawn'];
+        rows = db.prepare(`SELECT ${headers.join(', ')} FROM users ORDER BY id DESC`).all();
+      } else if (type === 'payments') {
+        headers = ['pay_ref', 'merchant_order_id', 'platform_order_id', 'gateway', 'order_no', 'amount', 'actual_amount', 'status', 'utr_ref', 'created_at'];
+        rows = db.prepare(`SELECT ${headers.join(', ')} FROM order_payments ORDER BY id DESC`).all();
+      } else if (type === 'withdrawals') {
+        headers = ['wd_ref', 'merchant_order_id', 'platform_order_id', 'gateway', 'method', 'amount', 'status', 'utr', 'fail_reason', 'created_at'];
+        rows = db.prepare(`SELECT ${headers.join(', ')} FROM withdrawals ORDER BY id DESC`).all();
+      } else {
+        headers = ['id', 'user_id', 'type', 'direction', 'amount', 'balance_after', 'ref_id', 'description', 'created_at'];
+        rows = db.prepare(`SELECT ${headers.join(', ')} FROM transactions ORDER BY id DESC LIMIT 1000`).all();
+      }
+      const csv = [headers.join(','), ...rows.map((r) => headers.map((h) => csvEsc(r[h])).join(','))].join('\n');
+      res.writeHead(200, {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': `attachment; filename="watchpayout-${type}.csv"`
+      });
+      return res.end(csv);
     }
 
     if (pathname === '/admin/orders' && method === 'GET') {
