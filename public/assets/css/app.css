@@ -93,31 +93,27 @@ h3 { font-size: 0.96rem; font-weight: 700; margin: 0; }
 .hidden { display: none !important; }
 .tabular { font-variant-numeric: tabular-nums; }
 
-/* Auth pages — Executive Minimal Royal Blue Shell */
+/* Auth pages — Centered Mobile-App Shell matching Home Page */
 .authwrap {
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px 16px;
+  padding: 20px 16px;
   background:
-    radial-gradient(800px 420px at 15% 10%, rgba(29, 78, 216, 0.10), transparent 65%),
-    radial-gradient(600px 360px at 88% 92%, rgba(59, 130, 246, 0.08), transparent 65%),
-    var(--bg);
+    radial-gradient(640px 320px at 50% 0%, rgba(29, 78, 216, 0.10), transparent 68%),
+    var(--frame-outer);
 }
 .authshell {
   width: 100%;
-  max-width: 880px;
-  display: grid;
-  grid-template-columns: 1fr;
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
   border-radius: 26px;
   overflow: hidden;
   border: 1px solid var(--line);
   background: var(--surface);
   box-shadow: var(--shadow-lg);
-}
-@media (min-width: 820px) {
-  .authshell { grid-template-columns: 1fr 1.05fr; min-height: 540px; }
 }
 .authaside {
   position: relative;
@@ -385,11 +381,70 @@ body.admin .bottomnav {
   background: var(--brand-soft);
 }
 
+/* Centered Mobile-App Frame on Desktop (User App) */
+:root { --frame-outer: #e7edf7; }
+[data-theme="dark"] { --frame-outer: #03060d; }
+
+body.app:not(.admin) {
+  background: var(--frame-outer);
+  min-height: 100vh;
+  padding-bottom: 92px;
+}
+body.app:not(.admin) .topbar {
+  max-width: 480px;
+  margin: 0 auto;
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+}
+body.app:not(.admin) main {
+  max-width: 480px;
+  min-height: calc(100vh - 62px);
+  margin: 0 auto;
+  background: var(--bg);
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  padding: 18px 16px 36px;
+}
+body.app:not(.admin) .bottomnav {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: min(456px, calc(100% - 24px));
+  grid-template-columns: repeat(4, 1fr);
+}
+body.app:not(.admin) .orders,
+body.app:not(.admin) .myorders-grid {
+  grid-template-columns: 1fr;
+}
+body.app:not(.admin) .stats.cols4 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+/* Unified Home Page Card Finish across ALL User Pages */
+body.app:not(.admin) .card,
+body.app:not(.admin) .stat,
+body.app:not(.admin) .myorder-card,
+body.app:not(.admin) .filter-panel,
+body.app:not(.admin) .inv-step {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.90), rgba(246, 249, 254, 0.94)),
+    url('/assets/img/order-card-bg.jpg') center/cover no-repeat,
+    var(--surface);
+}
+[data-theme="dark"] body.app:not(.admin) .card,
+[data-theme="dark"] body.app:not(.admin) .stat,
+[data-theme="dark"] body.app:not(.admin) .myorder-card,
+[data-theme="dark"] body.app:not(.admin) .filter-panel,
+[data-theme="dark"] body.app:not(.admin) .inv-step {
+  background: var(--surface);
+}
+
+/* Desktop Sidebar stays ONLY for Admin Panel */
 @media (min-width: 960px) {
-  body.app { padding-left: 232px; padding-bottom: 24px; }
-  .topbar { padding: 0 28px; }
-  main { padding: 24px 28px 40px; }
-  .bottomnav {
+  body.app.admin { padding-left: 232px; padding-bottom: 24px; }
+  body.app.admin .topbar { padding: 0 28px; }
+  body.app.admin main { padding: 24px 28px 40px; }
+  body.app.admin .bottomnav {
     top: 62px;
     bottom: 0;
     left: 0;
@@ -407,7 +462,7 @@ body.admin .bottomnav {
     background: var(--surface);
     box-shadow: none;
   }
-  .bottomnav a {
+  body.app.admin .bottomnav a {
     flex-direction: row;
     justify-content: flex-start;
     gap: 11px;
@@ -415,7 +470,7 @@ body.admin .bottomnav {
     border-radius: 12px;
     font-size: 0.88rem;
   }
-  .bottomnav a.on {
+  body.app.admin .bottomnav a.on {
     color: var(--brand);
     background: var(--brand-soft);
     box-shadow: inset 3px 0 0 var(--brand);
