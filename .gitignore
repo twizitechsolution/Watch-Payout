@@ -1,0 +1,8 @@
+node_modules/
+watchpayout.db
+watchpayout.db-wal
+watchpayout.db-shm
+.env
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3b1d68"/>
+      <stop offset="100%" stop-color="#190b33"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffe066"/>
+      <stop offset="100%" stop-color="#f2a900"/>
+    </linearGradient>
+  </defs>
+  <rect width="96" height="96" rx="22" fill="url(#bg)"/>
+  <rect x="20" y="22" width="44" height="36" rx="7" fill="url(#gold)"/>
+  <path d="M20 34h44" stroke="#6d3a00" stroke-width="3" opacity="0.35"/>
+  <path d="M42 22v36" stroke="#6d3a00" stroke-width="3" opacity="0.35"/>
+  <path d="M31 41l7 7 15-15" fill="none" stroke="#1e0f3d" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="66" cy="58" r="17" fill="#ffd43b" stroke="#190b33" stroke-width="3.5"/>
+  <text x="66" y="64" text-anchor="middle" font-family="system-ui,Segoe UI,Arial,sans-serif" font-size="20" font-weight="900" fill="#1e0f3d">&#8377;</text>
+  <text x="48" y="83" text-anchor="middle" font-family="system-ui,Segoe UI,Arial,sans-serif" font-size="10.5" font-weight="900" fill="#ffffff" letter-spacing="0.4">WATCH PAY</text>
+</svg>

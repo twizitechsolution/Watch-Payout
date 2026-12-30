@@ -1,0 +1,10 @@
+{
+  "name": "watchpayout-replica",
+  "version": "1.0.0",
+  "description": "Watch Payout full-stack replica with User & Admin panels (Node.js + node:sqlite, zero dependencies)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "reset-db": "node -e \"const fs=require('fs'); try{fs.unlinkSync('watchpayout.db'); console.log('DB reset');}catch(e){console.log('No DB file');}\""
+  }
+}
