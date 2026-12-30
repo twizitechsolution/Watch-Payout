@@ -294,8 +294,8 @@ function homePage({ settings, user, csrfToken }) {
               <div class="kv-row"><dt>Order Amount</dt><dd id="m-amt-row">₹0</dd></div>
               <div class="kv-row"><dt>Commission Bonus</dt><dd id="m-comm" class="amt-in">+₹0</dd></div>
               <div class="kv-row"><dt>Total Wallet Credit</dt><dd id="m-total" class="amt-in">₹0</dd></div>
-              <div class="kv-row"><dt>Merchant Source</dt><dd id="m-src">—</dd></div>
-              <div class="kv-row"><dt>Estimated Settlement</dt><dd>5–15 Min After Verification</dd></div>
+              <div class="kv-row"><dt>Merchant Source</dt><dd><span id="m-src" class="src">—</span></dd></div>
+              <div class="kv-row"><dt>Estimated Settlement</dt><dd class="kv-soft">5–15 Min After Verification</dd></div>
             </dl>
           </div>
 

@@ -1260,6 +1260,7 @@ a.row:hover { background: var(--surface2); }
 .kv .kv-row:last-child { border-bottom: 0; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; font-weight: 700; text-align: right; }
+.kv dd.kv-soft { font-weight: 500; color: var(--muted); font-size: 0.88rem; }
 
 /* Timeline */
 .timeline {
