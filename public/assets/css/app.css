@@ -1980,6 +1980,7 @@ body.adm-login-body {
 
 body.adm-pro {
   background: var(--bg);
+  padding-left: 0 !important;
   padding-bottom: 32px;
 }
 .adm-side {
