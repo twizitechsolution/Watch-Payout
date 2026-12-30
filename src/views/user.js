@@ -20,8 +20,8 @@ function loginPage({ settings, csrfToken, error = '', mobile = '', msg = '' }) {
     settings,
     activeTab: 'login',
     body: `
-      <h1>Welcome back</h1>
-      <p class="sub">Log in with your mobile number.</p>
+      <h1>Sign in</h1>
+      <p class="sub">Enter your mobile number to continue.</p>
       ${msg ? `<div class="alert alert-ok">${esc(msg)}</div>` : ''}
       ${error ? `<div class="alert alert-bad">${esc(error)}</div>` : ''}
       <form method="post" action="/login">
@@ -75,7 +75,7 @@ function registerPage({ settings, csrfToken, error = '', form = {}, otpStep = fa
     activeTab: 'register',
     body: `
       <h1>Create account</h1>
-      <p class="sub">Start accepting orders and earning commissions.</p>
+      <p class="sub">Set up your account in seconds.</p>
       ${error ? `<div class="alert alert-bad">${esc(error)}</div>` : ''}
       <form method="post" action="/register">
         <input type="hidden" name="_csrf" value="${esc(csrfToken)}">
