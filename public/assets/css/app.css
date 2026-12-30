@@ -838,7 +838,6 @@ body.admin .bottomnav {
   overflow: hidden;
   border-radius: 18px;
   border: 1px solid var(--line);
-  border-left: 4px solid var(--brand);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.90), rgba(246, 249, 254, 0.94)),
     url('/assets/img/order-card-bg.jpg') center/cover no-repeat,
@@ -850,8 +849,6 @@ body.admin .bottomnav {
 [data-theme="dark"] .ocard {
   background: var(--surface);
 }
-.ocard.tier-mid { border-left-color: #0284c7; }
-.ocard.tier-high { border-left-color: #4f46e5; }
 .ocard:hover {
   border-color: var(--brand-ring);
   box-shadow: var(--shadow);
@@ -862,13 +859,13 @@ body.admin .bottomnav {
   from { opacity: 0; transform: translateY(-6px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.ocard.taken { border-left-color: var(--amber); }
+.ocard.taken { border-color: var(--amber-line); }
 
 .oc-top3 {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: auto auto 1fr;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
 }
 .oc-merchant {
   display: flex;
@@ -905,8 +902,9 @@ body.admin .bottomnav {
   text-overflow: ellipsis;
 }
 .oc-center-amt {
-  text-align: center;
-  padding: 0 6px;
+  text-align: left;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
 }
 .oc-amt {
   font-size: 1.38rem;
@@ -931,7 +929,7 @@ body.admin .bottomnav {
 .tier-mid .oc-tier { background: rgba(2, 132, 199, 0.10); color: #0284c7; border-color: rgba(2, 132, 199, 0.25); }
 .tier-high .oc-tier { background: rgba(79, 70, 229, 0.10); color: #4f46e5; border-color: rgba(79, 70, 229, 0.25); }
 
-.oc-stat { text-align: right; flex-shrink: 0; }
+.oc-stat { text-align: right; flex-shrink: 0; justify-self: end; }
 .oc-rate {
   display: inline-block;
   font-size: 0.74rem;
