@@ -25,8 +25,12 @@ const {
   rejectPayment,
   approveWithdrawal,
   rejectWithdrawal,
-  adjustUserWallet
+  adjustUserWallet,
+  settleWatchPayDeposit,
+  settleWatchPayPayout
 } = require('./src/db');
+
+const watchpay = require('./src/watchpayService');
 
 const userViews = require('./src/views/user');
 const adminViews = require('./src/views/admin');
@@ -78,6 +82,26 @@ function readBody(req) {
     });
     req.on('error', reject);
   });
+}
+
+function readRawBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    req.on('data', (chunk) => {
+      data += chunk;
+      if (data.length > 2 * 1024 * 1024) {
+        reject(new Error('Body too large'));
+        req.destroy();
+      }
+    });
+    req.on('end', () => resolve(data));
+    req.on('error', reject);
+  });
+}
+
+function sendPlain(res, status, text) {
+  res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end(text);
 }
 
 function sendHTML(res, status, html, extraHeaders = {}) {
@@ -194,6 +218,37 @@ async function handleRequest(req, res) {
 
   const settings = getAllSettings();
   const auth = getAuth(req);
+
+  // Public WatchPay Webhooks (NO auth, NO CSRF — strict SHA256 signature verification)
+  if (pathname === '/api/webhooks/watchpay/deposit' && method === 'POST') {
+    const raw = await readRawBody(req);
+    let payload = null;
+    try { payload = JSON.parse(raw); } catch (_) { return sendPlain(res, 400, 'invalid json'); }
+    const cfg = watchpay.getWatchPayConfig();
+    if (!cfg.apiSecret || !watchpay.verifySign(payload, cfg.apiSecret)) {
+      return sendPlain(res, 400, 'invalid sign');
+    }
+    const merchantOid = String(payload.merchant_order_id || '').trim();
+    if (merchantOid) {
+      try { settleWatchPayDeposit(merchantOid, payload); } catch (err) { console.error('WatchPay deposit webhook error:', err); }
+    }
+    return sendPlain(res, 200, 'success');
+  }
+
+  if (pathname === '/api/webhooks/watchpay/payout' && method === 'POST') {
+    const raw = await readRawBody(req);
+    let payload = null;
+    try { payload = JSON.parse(raw); } catch (_) { return sendPlain(res, 400, 'invalid json'); }
+    const cfg = watchpay.getWatchPayConfig();
+    if (!cfg.apiSecret || !watchpay.verifySign(payload, cfg.apiSecret)) {
+      return sendPlain(res, 400, 'invalid sign');
+    }
+    const merchantOid = String(payload.merchant_order_id || '').trim();
+    if (merchantOid) {
+      try { settleWatchPayPayout(merchantOid, payload); } catch (err) { console.error('WatchPay payout webhook error:', err); }
+    }
+    return sendPlain(res, 200, 'success');
+  }
 
   // Public routes
   if (pathname === '/terms' && method === 'GET') {
@@ -448,18 +503,82 @@ async function handleRequest(req, res) {
     const o = db.prepare('SELECT * FROM orders WHERE order_no = ?').get(orderNo);
     if (!o) return redirect(res, '/');
     if (o.status === 'processing' && o.reserved_by === user.id) {
-      const existing = db.prepare('SELECT pay_ref FROM order_payments WHERE order_id = ? ORDER BY id DESC LIMIT 1').get(o.id);
-      if (existing) return redirect(res, `/pay/${existing.pay_ref}`);
+      const existing = db.prepare('SELECT pay_ref, pay_url, status FROM order_payments WHERE order_id = ? ORDER BY id DESC LIMIT 1').get(o.id);
+      if (existing) {
+        if (existing.status === 'pending' && existing.pay_url) return redirect(res, existing.pay_url);
+        return redirect(res, `/pay/${existing.pay_ref}`);
+      }
     }
     const payRef = formatRefPrefix('PAY');
+    const merchantOrderId = `DEP_${Date.now()}_${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const t = nowSec();
+    const wpCfg = watchpay.getWatchPayConfig();
+
     db.prepare(`UPDATE orders SET status = 'processing', reserved_by = ?, reserved_until = NULL WHERE id = ?`).run(user.id, o.id);
     db.prepare(`
-      INSERT INTO order_payments (pay_ref, order_id, order_no, user_id, amount, status, payment_note, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, 'pending', 'Awaiting user payment confirmation', ?, ?)
-    `).run(payRef, o.id, o.order_no, user.id, o.amount, t, t);
-    addTimeline(o.id, 'Processing', `Payment started: ${payRef}`);
+      INSERT INTO order_payments (pay_ref, merchant_order_id, gateway, currency, order_id, order_no, user_id, amount, status, payment_note, created_at, updated_at)
+      VALUES (?, ?, ?, 'INR', ?, ?, ?, ?, 'pending', 'Awaiting payment confirmation', ?, ?)
+    `).run(payRef, merchantOrderId, wpCfg.enabled ? 'watchpay' : 'manual', o.id, o.order_no, user.id, o.amount, t, t);
+    addTimeline(o.id, 'Processing', `Payment started: ${merchantOrderId}`);
+
+    if (wpCfg.enabled) {
+      try {
+        const base = getBaseUrl(req);
+        const wpRes = await watchpay.createDeposit({
+          merchant_order_id: merchantOrderId,
+          amount: o.amount,
+          user_name: user.name || `user_${user.id}`,
+          notify_url: `${base}/api/webhooks/watchpay/deposit`,
+          redirect_url: `${base}/deposit/return?order=${encodeURIComponent(merchantOrderId)}`,
+          currency: 'INR',
+          ext: o.order_no
+        });
+        const platformOid = wpRes.order_id || wpRes.platform_order_id || '';
+        const payUrl = wpRes.pay_url || '';
+        db.prepare('UPDATE order_payments SET platform_order_id = ?, pay_url = ?, payment_note = ?, updated_at = ? WHERE pay_ref = ?').run(
+          platformOid || null, payUrl || null, 'Redirected to WatchPay gateway', nowSec(), payRef
+        );
+        if (payUrl) return redirect(res, payUrl);
+      } catch (err) {
+        console.error('WatchPay createDeposit error:', err.message);
+        db.prepare('UPDATE order_payments SET payment_note = ?, updated_at = ? WHERE pay_ref = ?').run(
+          `Gateway error: ${err.message}`, nowSec(), payRef
+        );
+        return redirect(res, `/pay/${payRef}?err=${encodeURIComponent(err.message)}`);
+      }
+    }
+
     return redirect(res, `/pay/${payRef}`);
+  }
+
+  // Return URL from WatchPay — never blindly fakes success!
+  if (pathname === '/deposit/return' && method === 'GET') {
+    const merchantOid = String(u.searchParams.get('order') || '').trim();
+    let payment = merchantOid
+      ? db.prepare('SELECT * FROM order_payments WHERE merchant_order_id = ?').get(merchantOid)
+      : null;
+    let note = '';
+
+    if (payment && payment.status === 'pending' && payment.gateway === 'watchpay') {
+      const wpCfg = watchpay.getWatchPayConfig();
+      if (wpCfg.enabled) {
+        try {
+          const qRes = await watchpay.queryDeposit(merchantOid, 5000);
+          const qStatus = String(qRes.status || '').toUpperCase();
+          if (['SUCCESS', 'PARTIAL', 'FAILED'].includes(qStatus)) {
+            settleWatchPayDeposit(merchantOid, qRes);
+            payment = db.prepare('SELECT * FROM order_payments WHERE id = ?').get(payment.id);
+          }
+        } catch (err) {
+          note = 'Still awaiting live confirmation from WatchPay. Please refresh in a moment.';
+        }
+      }
+    }
+    const order = payment ? db.prepare('SELECT * FROM orders WHERE id = ?').get(payment.order_id) : null;
+    const freshUser = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id) || user;
+    return sendHTML(res, 200, userViews.depositReturnPage({
+      settings, user: freshUser, csrfToken, payment, order, note
+    }));
   }
 
   const payConfirmMatch = pathname.match(/^\/pay\/([^/]+)\/confirm$/);
@@ -476,6 +595,9 @@ async function handleRequest(req, res) {
       nowSec(),
       pay.id
     );
+    if (utr && pay.gateway === 'watchpay' && pay.merchant_order_id && watchpay.getWatchPayConfig().enabled) {
+      try { await watchpay.bindUtr(pay.merchant_order_id, utr); } catch (_) {}
+    }
     addTimeline(pay.order_id, 'Payment submitted', utr ? `UTR submitted: ${utr}` : 'User confirmed payment');
     if (settings.fulfillment_mode === 'auto' && Number(settings.auto_fulfill_sec || 15) <= 5) {
       try { approvePayment(pay.id, 'Auto-verified'); } catch (_) {}
@@ -489,7 +611,9 @@ async function handleRequest(req, res) {
     const payment = db.prepare('SELECT * FROM order_payments WHERE pay_ref = ? AND user_id = ?').get(payRef, user.id);
     if (!payment) return redirect(res, '/orders');
     const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(payment.order_id);
-    return sendHTML(res, 200, userViews.payCheckoutPage({ settings, user, csrfToken, order, payment }));
+    return sendHTML(res, 200, userViews.payCheckoutPage({
+      settings, user, csrfToken, order, payment, error: u.searchParams.get('err') || ''
+    }));
   }
 
   if (pathname === '/orders' && method === 'GET') {
@@ -572,7 +696,11 @@ async function handleRequest(req, res) {
       }
 
       const wdRef = formatRefPrefix('WD');
+      const merchantOrderId = `WD_${Date.now()}_${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
       const t = nowSec();
+      const wpCfg = watchpay.getWatchPayConfig();
+      const useWpPayout = wpCfg.payoutEnabled && methodType === 'bank';
+      let wdId = null;
       db.exec('BEGIN');
       try {
         db.prepare(`
@@ -581,22 +709,53 @@ async function handleRequest(req, res) {
               hold_balance = ROUND(hold_balance + ?, 2)
           WHERE id = ?
         `).run(amount, amount, user.id);
-        db.prepare(`
-          INSERT INTO withdrawals (wd_ref, user_id, method, upi_id, holder, bank_name, account_no, ifsc, amount, status, idem_key, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)
+        const wRes = db.prepare(`
+          INSERT INTO withdrawals (wd_ref, merchant_order_id, gateway, user_id, method, upi_id, holder, bank_name, account_no, ifsc, amount, status, idem_key, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
-          wdRef, user.id, methodType,
+          wdRef, merchantOrderId, useWpPayout ? 'watchpay' : 'manual', user.id, methodType,
           methodType === 'upi' ? String(body.upi_id || '').trim() : null,
           methodType === 'bank' ? String(body.holder || '').trim() : null,
           methodType === 'bank' ? String(body.bank || '').trim() : null,
           methodType === 'bank' ? String(body.account || '').trim() : null,
           methodType === 'bank' ? String(body.ifsc || '').trim().toUpperCase() : null,
-          amount, idemKey || wdRef, t, t
+          amount, useWpPayout ? 'processing' : 'pending', idemKey || wdRef, t, t
         );
+        wdId = Number(wRes.lastInsertRowid);
         db.exec('COMMIT');
       } catch (err) {
         db.exec('ROLLBACK');
         return sendHTML(res, 500, userViews.withdrawPage({ settings, user, csrfToken, idemKey: crypto.randomBytes(12).toString('hex'), error: 'Could not submit withdrawal request.' }));
+      }
+
+      if (useWpPayout && wdId) {
+        try {
+          const base = getBaseUrl(req);
+          const pRes = await watchpay.createPayout({
+            merchant_order_id: merchantOrderId,
+            amount,
+            account_name: String(body.holder || '').trim(),
+            account_number: String(body.account || '').trim(),
+            ifsc_code: String(body.ifsc || '').trim().toUpperCase(),
+            notify_url: `${base}/api/webhooks/watchpay/payout`,
+            currency: 'INR',
+            ext: wdRef
+          });
+          db.prepare('UPDATE withdrawals SET platform_order_id = ?, admin_note = ?, updated_at = ? WHERE id = ?').run(
+            pRes.order_id || pRes.platform_order_id || null, 'Submitted to WatchPay payout gateway', nowSec(), wdId
+          );
+        } catch (err) {
+          console.error('WatchPay createPayout error:', err.message);
+          try {
+            rejectWithdrawal(wdId, `WatchPay payout failed: ${err.message}`);
+          } catch (_) {}
+          const freshUser = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id) || user;
+          return sendHTML(res, 502, userViews.withdrawPage({
+            settings, user: freshUser, csrfToken,
+            idemKey: crypto.randomBytes(12).toString('hex'),
+            error: `Payout gateway rejected request (${err.message}). Your amount has been refunded to your wallet.`
+          }));
+        }
       }
       return redirect(res, '/withdrawals');
     }
@@ -897,13 +1056,27 @@ async function handleRequest(req, res) {
 
     if (pathname === '/admin/settings') {
       if (method === 'GET') {
-        return sendHTML(res, 200, adminViews.adminSettingsPage({ settings, user, csrfToken, msg: u.searchParams.get('msg') || '' }));
+        return sendHTML(res, 200, adminViews.adminSettingsPage({
+          settings, user, csrfToken, msg: u.searchParams.get('msg') || '', baseUrl: getBaseUrl(req)
+        }));
       }
       if (method === 'POST') {
         const body = await readBody(req);
         if (!checkCsrf(req, body, auth)) return sendHTML(res, 403, 'Invalid CSRF token');
         setSetting('demo_mode', body.demo_mode === '1' ? '1' : '0');
         setSetting('auto_generate_orders', body.auto_generate_orders === '1' ? '1' : '0');
+        setSetting('watchpay_enabled', body.watchpay_enabled === '1' ? '1' : '0');
+        setSetting('watchpay_payout_enabled', body.watchpay_payout_enabled === '1' ? '1' : '0');
+        if (body.watchpay_base_url !== undefined) {
+          setSetting('watchpay_base_url', String(body.watchpay_base_url).trim().replace(/\/+$/, '') || 'https://watchpay.cc');
+        }
+        if (body.watchpay_api_key !== undefined) {
+          setSetting('watchpay_api_key', String(body.watchpay_api_key).trim());
+        }
+        // Only overwrite secret if admin entered a non-empty new value
+        if (body.watchpay_api_secret && String(body.watchpay_api_secret).trim()) {
+          setSetting('watchpay_api_secret', String(body.watchpay_api_secret).trim());
+        }
         const keys = [
           'target_open_orders', 'order_lifetime_sec', 'reserve_timeout_sec',
           'fulfillment_mode', 'auto_fulfill_sec', 'min_withdraw', 'max_withdraw',

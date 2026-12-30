@@ -225,7 +225,7 @@ function adminPaymentsPage({ settings, user, csrfToken, payments, filter = 'all'
           <tbody>
             ${payments.length ? payments.map((p) => `
               <tr>
-                <td class="mono">${esc(p.pay_ref)}</td>
+                <td class="mono">${esc(p.merchant_order_id || p.pay_ref)}${p.gateway === 'watchpay' ? ` <span class="pill pill-blue">WatchPay</span>` : ''}${p.platform_order_id ? `<div class="muted small">${esc(p.platform_order_id)}</div>` : ''}</td>
                 <td class="mono">${esc(p.order_no)}<div class="muted small">${esc(p.source_name)}</div></td>
                 <td>${esc(p.user_name)}<div class="muted small">${esc(p.user_mobile)}</div></td>
                 <td><b>${fmtINR(p.amount)}</b><div class="amt-in small">+${fmtINR(p.commission)}</div></td>
@@ -284,7 +284,7 @@ function adminWithdrawalsPage({ settings, user, csrfToken, withdrawals, filter =
           <tbody>
             ${withdrawals.length ? withdrawals.map((w) => `
               <tr>
-                <td class="mono">${esc(w.wd_ref)}</td>
+                <td class="mono">${esc(w.merchant_order_id || w.wd_ref)}${w.gateway === 'watchpay' ? ` <span class="pill pill-blue">WatchPay</span>` : ''}${w.platform_order_id ? `<div class="muted small">${esc(w.platform_order_id)}</div>` : ''}</td>
                 <td>${esc(w.user_name)}<div class="muted small">${esc(w.user_mobile)}</div></td>
                 <td><b>${fmtINR(w.amount)}</b></td>
                 <td class="small">
@@ -292,6 +292,8 @@ function adminWithdrawalsPage({ settings, user, csrfToken, withdrawals, filter =
                   ${w.method === 'upi'
                     ? `<div class="mono" style="margin-top:4px">${esc(w.upi_id)}</div>`
                     : `<div style="margin-top:4px">${esc(w.holder)} · ${esc(w.bank_name)}</div><div class="mono muted">${esc(w.account_no)} / ${esc(w.ifsc)}</div>`}
+                  ${w.utr ? `<div class="mono amt-in" style="margin-top:3px">UTR: ${esc(w.utr)}</div>` : ''}
+                  ${w.fail_reason ? `<div class="amt-out" style="margin-top:3px">${esc(w.fail_reason)}</div>` : ''}
                 </td>
                 <td>${statusPill(w.status)}</td>
                 <td class="small muted">${fmtDate(w.created_at)}</td>
@@ -456,7 +458,10 @@ function adminSourcesPage({ settings, user, csrfToken, sources, msg = '', error 
   });
 }
 
-function adminSettingsPage({ settings, user, csrfToken, msg = '' }) {
+function adminSettingsPage({ settings, user, csrfToken, msg = '', baseUrl = '' }) {
+  const hasSecret = Boolean(settings.watchpay_api_secret && String(settings.watchpay_api_secret).trim());
+  const depHook = `${baseUrl || ''}/api/webhooks/watchpay/deposit`;
+  const wdHook = `${baseUrl || ''}/api/webhooks/watchpay/payout`;
   return adminLayout({
     title: 'Settings',
     settings,
@@ -468,6 +473,46 @@ function adminSettingsPage({ settings, user, csrfToken, msg = '' }) {
       ${msg ? `<div class="alert alert-ok">${esc(msg)}</div>` : ''}
       <form method="post" action="/admin/settings">
         <input type="hidden" name="_csrf" value="${esc(csrfToken)}">
+
+        <details class="sec" open>
+          <summary><span>WatchPay Merchant Gateway</span><span class="pill ${settings.watchpay_enabled === '1' ? 'pill-ok' : 'pill-muted'}">${settings.watchpay_enabled === '1' ? 'Enabled' : 'Disabled'}</span></summary>
+          <div class="sec-body">
+            <div class="form-grid cols2" style="margin-top:10px">
+              <div class="field">
+                <label class="switch">
+                  <input type="checkbox" name="watchpay_enabled" value="1" ${settings.watchpay_enabled === '1' ? 'checked' : ''}>
+                  Enable WatchPay Pay-in (Deposits)
+                </label>
+              </div>
+              <div class="field">
+                <label class="switch">
+                  <input type="checkbox" name="watchpay_payout_enabled" value="1" ${settings.watchpay_payout_enabled === '1' ? 'checked' : ''}>
+                  Enable WatchPay Automated Pay-out
+                </label>
+              </div>
+            </div>
+            <div class="field">
+              <label>WatchPay Base URL</label>
+              <input name="watchpay_base_url" type="url" value="${esc(settings.watchpay_base_url || 'https://watchpay.cc')}" placeholder="https://watchpay.cc">
+            </div>
+            <div class="form-grid cols2">
+              <div class="field">
+                <label>API Key (X-Api-Key)</label>
+                <input name="watchpay_api_key" type="text" value="${esc(settings.watchpay_api_key || '')}" placeholder="Enter X-Api-Key" autocomplete="off">
+              </div>
+              <div class="field">
+                <label>API Secret (X-Api-Secret)</label>
+                <input name="watchpay_api_secret" type="password" value="" placeholder="${hasSecret ? '•••••••• (saved — leave blank to keep)' : 'Enter X-Api-Secret'}" autocomplete="new-password">
+                <div class="hint">${hasSecret ? 'Secret is securely saved on backend only (never exposed to browser).' : 'Required for SHA256 signing & webhook verification.'}</div>
+              </div>
+            </div>
+            <div class="m-grid" style="margin-top:6px">
+              <div class="m-grid-title">Webhook URLs (copy into WatchPay Portal)</div>
+              <div class="small muted">Deposit: <code class="mono">${esc(depHook)}</code></div>
+              <div class="small muted" style="margin-top:4px">Payout: <code class="mono">${esc(wdHook)}</code></div>
+            </div>
+          </div>
+        </details>
 
         <div class="modebox">
           <div>

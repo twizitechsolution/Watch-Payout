@@ -318,7 +318,8 @@ function homePage({ settings, user, csrfToken }) {
   });
 }
 
-function payCheckoutPage({ settings, user, csrfToken, order, payment }) {
+
+function payCheckoutPage({ settings, user, csrfToken, order, payment, error = '' }) {
   return appLayout({
     title: `Pay ${order.order_no}`,
     settings,
@@ -330,16 +331,19 @@ function payCheckoutPage({ settings, user, csrfToken, order, payment }) {
         <h1>Complete payment</h1>
         ${statusPill(payment.status)}
       </div>
+      ${error ? `<div class="alert alert-bad">${esc(error)}</div>` : ''}
       <div class="card">
         <div class="lbl muted small">Amount to pay</div>
         <div class="bal-big">${fmtINR(payment.amount)}</div>
         <dl class="kv">
           <div class="kv-row"><dt>Order ID</dt><dd class="mono">${esc(order.order_no)}</dd></div>
-          <div class="kv-row"><dt>Payment Ref</dt><dd class="mono">${esc(payment.pay_ref)}</dd></div>
+          <div class="kv-row"><dt>Payment Ref</dt><dd class="mono">${esc(payment.merchant_order_id || payment.pay_ref)}</dd></div>
+          ${payment.platform_order_id ? `<div class="kv-row"><dt>Gateway Order ID</dt><dd class="mono">${esc(payment.platform_order_id)}</dd></div>` : ''}
           <div class="kv-row"><dt>Source</dt><dd><span class="src">${esc(order.source_name)}</span></dd></div>
           <div class="kv-row"><dt>Commission on completion</dt><dd class="amt-in">+${fmtINR(order.commission)} (${order.comm_pct}%)</dd></div>
           <div class="kv-row"><dt>Merchant UPI</dt><dd class="mono">${esc(settings.merchant_upi)}</dd></div>
         </dl>
+        ${payment.pay_url ? `<div style="margin-top:14px"><a class="btn btn-primary btn-block" href="${esc(payment.pay_url)}">Open WatchPay Checkout →</a></div>` : ''}
       </div>
       <div class="card">
         <h2>Submit payment confirmation</h2>
@@ -359,6 +363,49 @@ function payCheckoutPage({ settings, user, csrfToken, order, payment }) {
             <button class="btn btn-primary" type="submit">I HAVE PAID</button>
           </div>
         </form>
+      </div>
+    `
+  });
+}
+
+
+function depositReturnPage({ settings, user, csrfToken, payment, order, note = '' }) {
+  const st = payment ? String(payment.status || 'pending').toLowerCase() : 'failed';
+  const isOk = st === 'success';
+  const isFail = st === 'failed';
+  const badge = isOk ? 'pill-ok' : (isFail ? 'pill-bad' : 'pill-warn');
+  const title = isOk ? 'Payment Successful' : (isFail ? 'Payment Failed' : 'Payment Pending');
+  const subtitle = isOk
+    ? 'Your deposit and commission have been credited to your wallet.'
+    : (isFail
+      ? 'This payment could not be completed or has expired. No wallet balance was charged.'
+      : 'Awaiting confirmation from WatchPay. Your wallet will credit automatically once verified.');
+
+  return appLayout({
+    title: 'Payment status',
+    settings,
+    user,
+    csrfToken,
+    active: 'orders',
+    body: `
+      <div class="card" style="text-align:center;padding:28px 20px">
+        <span class="pill ${badge}" style="margin-bottom:10px;font-size:0.8rem">${esc(st.toUpperCase())}</span>
+        <h1 style="margin-bottom:6px">${esc(title)}</h1>
+        <p class="muted small" style="margin:0 0 16px">${esc(note || subtitle)}</p>
+        ${payment ? `
+        <div class="m-grid" style="text-align:left">
+          <dl class="kv">
+            <div class="kv-row"><dt>Merchant Order ID</dt><dd class="mono">${esc(payment.merchant_order_id || payment.pay_ref)}</dd></div>
+            ${payment.platform_order_id ? `<div class="kv-row"><dt>WatchPay Order ID</dt><dd class="mono">${esc(payment.platform_order_id)}</dd></div>` : ''}
+            <div class="kv-row"><dt>Amount</dt><dd>${fmtINR(payment.actual_amount || payment.amount)}</dd></div>
+            ${payment.utr_ref ? `<div class="kv-row"><dt>UTR Reference</dt><dd class="mono">${esc(payment.utr_ref)}</dd></div>` : ''}
+            ${order ? `<div class="kv-row"><dt>Commission</dt><dd class="amt-in">+${fmtINR(order.commission)}</dd></div>` : ''}
+          </dl>
+        </div>` : ''}
+        <div class="acts" style="margin-top:16px">
+          <a class="btn btn-primary" href="/wallet/transactions">Transaction History</a>
+          <a class="btn" href="/orders">My Orders</a>
+        </div>
       </div>
     `
   });
@@ -472,13 +519,14 @@ function orderDetailPage({ settings, user, csrfToken, order, payments, timeline 
         ${payments.length ? payments.map((p) => `
           <div class="row">
             <div>
-              <div class="title">${fmtINR(p.amount)}</div>
-              <div class="meta mono">${esc(p.pay_ref)} · ${fmtDate(p.created_at)}</div>
-              ${p.utr_ref ? `<div class="meta">UTR: ${esc(p.utr_ref)}</div>` : ''}
+              <div class="title">${fmtINR(p.actual_amount || p.amount)} ${p.gateway === 'watchpay' ? `<span class="pill pill-blue">WatchPay</span>` : ''}</div>
+              <div class="meta mono">${esc(p.merchant_order_id || p.pay_ref)} · ${fmtDate(p.created_at)}</div>
+              ${p.platform_order_id ? `<div class="meta mono">Platform ID: ${esc(p.platform_order_id)}</div>` : ''}
+              ${p.utr_ref ? `<div class="meta mono">UTR: ${esc(p.utr_ref)}</div>` : ''}
             </div>
             <div class="right">
               ${statusPill(p.status)}
-              ${p.status === 'pending' ? `<div style="margin-top:6px"><a class="btn btn-sm btn-primary" href="/pay/${esc(p.pay_ref)}">Pay / UTR</a></div>` : ''}
+              ${p.status === 'pending' && p.pay_url ? `<div style="margin-top:6px"><a class="btn btn-sm btn-primary" href="${esc(p.pay_url)}">Pay Now</a></div>` : (p.status === 'pending' ? `<div style="margin-top:6px"><a class="btn btn-sm btn-primary" href="/pay/${esc(p.pay_ref)}">Pay / UTR</a></div>` : '')}
             </div>
           </div>`).join('') : `<div class="row"><span class="muted">No payments started.</span></div>`}
       </div>
@@ -661,6 +709,7 @@ function withdrawPage({ settings, user, csrfToken, idemKey, error = '', msg = ''
   });
 }
 
+
 function withdrawalsPage({ settings, user, csrfToken, withdrawals }) {
   return appLayout({
     title: 'Withdrawal history',
@@ -676,9 +725,11 @@ function withdrawalsPage({ settings, user, csrfToken, withdrawals }) {
       ${withdrawals.length ? `<div class="card list">${withdrawals.map((w) => `
         <div class="row">
           <div>
-            <div class="title">${fmtINR(w.amount)} · ${esc(w.method.toUpperCase())}</div>
-            <div class="meta mono">${esc(w.wd_ref)} · ${esc(w.method === 'upi' ? w.upi_id : `${w.bank_name} (${String(w.account_no || '').slice(-4)})`)}</div>
-            <div class="meta">${fmtDate(w.created_at)}${w.admin_note ? ` · ${esc(w.admin_note)}` : ''}</div>
+            <div class="title">${fmtINR(w.amount)} · ${esc(w.method.toUpperCase())} ${w.gateway === 'watchpay' ? `<span class="pill pill-blue">WatchPay</span>` : ''}</div>
+            <div class="meta mono">${esc(w.merchant_order_id || w.wd_ref)} · ${esc(w.method === 'upi' ? w.upi_id : `${w.bank_name} (${String(w.account_no || '').slice(-4)})`)}</div>
+            ${w.platform_order_id ? `<div class="meta mono">Platform ID: ${esc(w.platform_order_id)}</div>` : ''}
+            ${w.utr ? `<div class="meta mono">UTR: ${esc(w.utr)}</div>` : ''}
+            <div class="meta">${fmtDate(w.created_at)}${w.fail_reason ? ` · ${esc(w.fail_reason)}` : (w.admin_note ? ` · ${esc(w.admin_note)}` : '')}</div>
           </div>
           <div class="right">${statusPill(w.status)}</div>
         </div>`).join('')}</div>`
@@ -870,6 +921,7 @@ function profilePage({ settings, user, csrfToken }) {
   });
 }
 
+
 function passwordPage({ settings, user, csrfToken, error = '', msg = '' }) {
   return appLayout({
     title: 'Change password',
@@ -912,6 +964,7 @@ function passwordPage({ settings, user, csrfToken, error = '', msg = '' }) {
   });
 }
 
+
 module.exports = {
   statusPill,
   loginPage,
@@ -921,6 +974,7 @@ module.exports = {
   privacyPage,
   homePage,
   payCheckoutPage,
+  depositReturnPage,
   myOrdersPage,
   orderDetailPage,
   walletPage,

@@ -223,7 +223,12 @@ const DEFAULT_SETTINGS = {
     'Withdrawal requests are verified against completed orders and payout details. If a withdrawal is rejected, the held amount is automatically refunded to your wallet.',
     'Duplicate accounts, fraudulent payment proofs, or abuse of the referral program may result in temporary or permanent account suspension.'
   ].join('\n'),
-  privacy_text: 'We store your name, mobile number, transaction history, and payout details solely to operate your Watch Payout account. Passwords are securely hashed with scrypt, payout details are protected in transit and at rest, and we never sell your personal information to third parties.'
+  privacy_text: 'We store your name, mobile number, transaction history, and payout details solely to operate your Watch Payout account. Passwords are securely hashed with scrypt, payout details are protected in transit and at rest, and we never sell your personal information to third parties.',
+  watchpay_enabled: '0',
+  watchpay_base_url: 'https://watchpay.cc',
+  watchpay_api_key: '',
+  watchpay_api_secret: '',
+  watchpay_payout_enabled: '0'
 };
 
 const DEFAULT_SOURCES = [
@@ -579,6 +584,37 @@ function seed() {
     db.exec("ALTER TABLE users ADD COLUMN avatar_data TEXT NOT NULL DEFAULT ''");
   }
 
+  // WatchPay columns on order_payments (deposits / pay-in)
+  const opCols = db.prepare('PRAGMA table_info(order_payments)').all().map((c) => c.name);
+  const addOpCol = (name, def) => {
+    if (!opCols.includes(name)) db.exec(`ALTER TABLE order_payments ADD COLUMN ${name} ${def}`);
+  };
+  addOpCol('merchant_order_id', "TEXT");
+  addOpCol('platform_order_id', "TEXT");
+  addOpCol('gateway', "TEXT NOT NULL DEFAULT 'manual'");
+  addOpCol('actual_amount', "REAL");
+  addOpCol('currency', "TEXT NOT NULL DEFAULT 'INR'");
+  addOpCol('pay_url', "TEXT");
+  addOpCol('raw_callback', "TEXT");
+  addOpCol('completed_at', "INTEGER");
+
+  // WatchPay columns on withdrawals (pay-out)
+  const wdCols = db.prepare('PRAGMA table_info(withdrawals)').all().map((c) => c.name);
+  const addWdCol = (name, def) => {
+    if (!wdCols.includes(name)) db.exec(`ALTER TABLE withdrawals ADD COLUMN ${name} ${def}`);
+  };
+  addWdCol('merchant_order_id', "TEXT");
+  addWdCol('platform_order_id', "TEXT");
+  addWdCol('gateway', "TEXT NOT NULL DEFAULT 'manual'");
+  addWdCol('fee_charged', "REAL NOT NULL DEFAULT 0");
+  addWdCol('utr', "TEXT");
+  addWdCol('fail_reason', "TEXT");
+  addWdCol('raw_callback', "TEXT");
+  addWdCol('completed_at', "INTEGER");
+
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_op_merchant_oid ON order_payments(merchant_order_id) WHERE merchant_order_id IS NOT NULL');
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_wd_merchant_oid ON withdrawals(merchant_order_id) WHERE merchant_order_id IS NOT NULL');
+
   for (const s of DEFAULT_SOURCES) {
     db.prepare(`
       INSERT INTO sources (name, slug, short_label, logo, color, bg_color, min_amount, max_amount, min_comm_pct, max_comm_pct, active)
@@ -636,6 +672,189 @@ function seed() {
 initSchema();
 seed();
 
+function settleWatchPayDeposit(merchantOrderId, payload = {}) {
+  const pay = db.prepare('SELECT * FROM order_payments WHERE merchant_order_id = ?').get(merchantOrderId);
+  if (!pay) return { found: false, alreadyProcessed: false, status: null };
+
+  const incomingStatus = String(payload.status || '').toUpperCase();
+  if (!['SUCCESS', 'PARTIAL', 'FAILED'].includes(incomingStatus)) {
+    return { found: true, alreadyProcessed: false, status: pay.status };
+  }
+
+  const t = nowSec();
+  const rawJson = JSON.stringify(payload);
+  const platformOid = payload.platform_order_id || payload.order_id || pay.platform_order_id || '';
+  const utr = payload.utr ? String(payload.utr).trim() : (pay.utr_ref || null);
+  const actualAmtNum = Number(payload.actual_amount);
+  const creditAmount = (Number.isFinite(actualAmtNum) && actualAmtNum > 0) ? round2(actualAmtNum) : round2(pay.amount);
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    // Atomic idempotency guard: only transition if currently pending
+    const upd = db.prepare(`
+      UPDATE order_payments
+      SET status = ?,
+          platform_order_id = ?,
+          actual_amount = ?,
+          utr_ref = COALESCE(?, utr_ref),
+          raw_callback = ?,
+          payment_note = ?,
+          completed_at = ?,
+          updated_at = ?
+      WHERE id = ? AND status = 'pending'
+    `).run(
+      incomingStatus === 'FAILED' ? 'failed' : 'success',
+      platformOid || null,
+      incomingStatus === 'FAILED' ? 0 : creditAmount,
+      utr,
+      rawJson,
+      incomingStatus === 'FAILED'
+        ? 'WatchPay payment failed'
+        : `WatchPay ${incomingStatus} · UTR ${utr || '—'}`,
+      t,
+      t,
+      pay.id
+    );
+
+    if (upd.changes === 0) {
+      db.exec('COMMIT');
+      return { found: true, alreadyProcessed: true, status: pay.status };
+    }
+
+    const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(pay.order_id);
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(pay.user_id);
+
+    if (incomingStatus === 'FAILED') {
+      if (order) {
+        db.prepare("UPDATE orders SET status = 'failed', completed_at = ? WHERE id = ?").run(t, order.id);
+        addTimeline(order.id, 'Failed', `WatchPay payment failed (${merchantOrderId})`);
+      }
+      db.exec('COMMIT');
+      return { found: true, alreadyProcessed: false, status: 'failed' };
+    }
+
+    if (order && user) {
+      db.prepare("UPDATE orders SET status = 'success', completed_at = ? WHERE id = ?").run(t, order.id);
+
+      // Credit verified actual_amount (fallback to order amount)
+      db.prepare(`
+        UPDATE users
+        SET available_balance = ROUND(available_balance + ?, 2),
+            total_deposited = ROUND(total_deposited + ?, 2)
+        WHERE id = ?
+      `).run(creditAmount, creditAmount, user.id);
+      addTransaction(user.id, 'deposit', creditAmount, 'in', `WatchPay deposit · ${order.order_no}${utr ? ' · UTR ' + utr : ''}`, merchantOrderId);
+
+      // Credit order commission
+      db.prepare(`
+        UPDATE users
+        SET available_balance = ROUND(available_balance + ?, 2),
+            commission_earned = ROUND(commission_earned + ?, 2)
+        WHERE id = ?
+      `).run(order.commission, order.commission, user.id);
+      addTransaction(user.id, 'commission', order.commission, 'in', `Commission (${order.comm_pct}%) · ${order.order_no}`, order.order_no);
+
+      addTimeline(order.id, incomingStatus === 'PARTIAL' ? 'Successful (Partial)' : 'Successful', `WatchPay verified ₹${creditAmount} + Commission ₹${order.commission} credited${utr ? ' · UTR ' + utr : ''}`);
+
+      // Credit referral order reward if referred
+      if (user.referred_by) {
+        const pct = Number(getSetting('referral_order_pct', '10'));
+        if (pct > 0) {
+          const reward = round2((creditAmount * pct) / 100);
+          if (reward > 0) {
+            db.prepare('UPDATE users SET available_balance = ROUND(available_balance + ?, 2) WHERE id = ?').run(reward, user.referred_by);
+            db.prepare(`
+              INSERT INTO referrals (referrer_id, referred_id, join_bonus_paid, order_rewards_total, created_at)
+              VALUES (?, ?, 0, ?, ?)
+              ON CONFLICT(referred_id) DO UPDATE SET order_rewards_total = ROUND(order_rewards_total + ?, 2)
+            `).run(user.referred_by, user.id, reward, t, reward);
+            addTransaction(user.referred_by, 'referral', reward, 'in', `Referral ${pct}% order reward from ${user.name} (${order.order_no})`, order.order_no);
+          }
+        }
+      }
+    }
+
+    db.exec('COMMIT');
+    return { found: true, alreadyProcessed: false, status: incomingStatus.toLowerCase() };
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
+function settleWatchPayPayout(merchantOrderId, payload = {}) {
+  const wd = db.prepare('SELECT * FROM withdrawals WHERE merchant_order_id = ?').get(merchantOrderId);
+  if (!wd) return { found: false, alreadyProcessed: false, status: null };
+
+  const incomingStatus = String(payload.status || '').toUpperCase();
+  if (!['SUCCESS', 'FAILED'].includes(incomingStatus)) {
+    return { found: true, alreadyProcessed: false, status: wd.status };
+  }
+
+  const t = nowSec();
+  const rawJson = JSON.stringify(payload);
+  const platformOid = payload.platform_order_id || payload.order_id || wd.platform_order_id || '';
+  const utr = payload.utr ? String(payload.utr).trim() : (wd.utr || null);
+  const failReason = payload.fail_reason ? String(payload.fail_reason).trim() : (incomingStatus === 'FAILED' ? 'WatchPay payout failed' : null);
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const targetStatus = incomingStatus === 'SUCCESS' ? 'approved' : 'rejected';
+    const upd = db.prepare(`
+      UPDATE withdrawals
+      SET status = ?,
+          platform_order_id = ?,
+          utr = COALESCE(?, utr),
+          fail_reason = ?,
+          admin_note = ?,
+          raw_callback = ?,
+          completed_at = ?,
+          updated_at = ?
+      WHERE id = ? AND status IN ('pending', 'processing')
+    `).run(
+      targetStatus,
+      platformOid || null,
+      utr,
+      failReason,
+      incomingStatus === 'SUCCESS' ? `WatchPay paid · UTR ${utr || '—'}` : `Refunded · ${failReason}`,
+      rawJson,
+      t,
+      t,
+      wd.id
+    );
+
+    if (upd.changes === 0) {
+      db.exec('COMMIT');
+      return { found: true, alreadyProcessed: true, status: wd.status };
+    }
+
+    const refundTotal = round2(Number(wd.amount) + Number(wd.fee_charged || 0));
+    if (incomingStatus === 'SUCCESS') {
+      db.prepare(`
+        UPDATE users
+        SET hold_balance = ROUND(MAX(0, hold_balance - ?), 2),
+            total_withdrawn = ROUND(total_withdrawn + ?, 2)
+        WHERE id = ?
+      `).run(refundTotal, wd.amount, wd.user_id);
+      addTransaction(wd.user_id, 'withdrawal', wd.amount, 'out', `WatchPay payout success · ${wd.wd_ref}${utr ? ' · UTR ' + utr : ''}`, merchantOrderId);
+    } else {
+      db.prepare(`
+        UPDATE users
+        SET hold_balance = ROUND(MAX(0, hold_balance - ?), 2),
+            available_balance = ROUND(available_balance + ?, 2)
+        WHERE id = ?
+      `).run(refundTotal, refundTotal, wd.user_id);
+      addTransaction(wd.user_id, 'refund', refundTotal, 'in', `WatchPay payout refund · ${wd.wd_ref} (${failReason})`, merchantOrderId);
+    }
+
+    db.exec('COMMIT');
+    return { found: true, alreadyProcessed: false, status: targetStatus };
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
 module.exports = {
   db,
   nowSec,
@@ -655,5 +874,7 @@ module.exports = {
   rejectPayment,
   approveWithdrawal,
   rejectWithdrawal,
-  adjustUserWallet
+  adjustUserWallet,
+  settleWatchPayDeposit,
+  settleWatchPayPayout
 };
