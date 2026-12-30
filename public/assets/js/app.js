@@ -145,36 +145,32 @@
         const isNew = !isFirst && !seenNos.has(o.no);
         const rem = Math.max(0, o.expires_in - elapsed);
         const pctWidth = Math.max(0, Math.min(100, (rem / (o.life || 240)) * 100));
-        const cls = (o.state === 'taken' ? 'taken' : (o.state === 'sold' ? 'sold' : '')) + (isNew ? ' is-new' : '');
-        let btnLabel = 'ACCEPT ORDER';
+        const barTone = pctWidth < 20 ? 'is-urgent' : (pctWidth < 45 ? 'is-mid' : '');
+        const amtNum = Number(o.amount || 0);
+        const tierCls = amtNum >= 8000 ? 'tier-high' : (amtNum >= 4000 ? 'tier-mid' : 'tier-std');
+        const tierLabel = amtNum >= 8000 ? 'HIGH YIELD' : (amtNum >= 4000 ? 'PRIORITY' : 'STANDARD');
+        const cls = (o.state === 'taken' ? 'taken' : (o.state === 'sold' ? 'sold' : '')) + (isNew ? ' is-new' : '') + ' ' + tierCls;
+        let btnLabel = 'Accept Order →';
         let disabled = '';
-        let timeText = `${o.comm_pct}% · Expires in ${fmtTime(rem)}`;
         if (o.state === 'mine') {
-          btnLabel = 'CONTINUE';
-          timeText = `${o.comm_pct}% · Reserved by you (${fmtTime(Math.max(0, (o.res_in || 0) - elapsed))})`;
+          btnLabel = 'Continue →';
         } else if (o.state === 'taken') {
-          btnLabel = 'RESERVED';
+          btnLabel = 'Reserved';
           disabled = 'disabled';
-          timeText = 'Reserved by another user';
         } else if (o.state === 'sold') {
-          btnLabel = 'SOLD OUT';
+          btnLabel = 'Completed';
           disabled = 'disabled';
-          timeText = 'Taken by another user';
         }
         const logoHtml = o.logo
           ? `<img class="av logo" src="${esc(o.logo)}" alt="${esc(o.source)}" loading="lazy" onerror="this.style.display='none'">`
           : `<div class="av logo" style="background:${esc(o.bg_color || '#151b25')};color:${esc(o.color || '#ffffff')}">${esc(o.short_label || o.source.slice(0, 2).toUpperCase())}</div>`;
-        btnLabel = 'Accept Order';
-        if (o.state === 'mine') btnLabel = 'Continue';
-        else if (o.state === 'taken') btnLabel = 'Reserved';
-        else if (o.state === 'sold') btnLabel = 'Completed';
         let rightTime = fmtTime(rem);
         if (o.state === 'mine') rightTime = `Yours · ${fmtTime(Math.max(0, (o.res_in || 0) - elapsed))}`;
         else if (o.state === 'taken') rightTime = 'Reserved';
         else if (o.state === 'sold') rightTime = 'Closed';
         return `
           <article class="ocard ${cls}" data-no="${esc(o.no)}">
-            <div class="oc-head">
+            <div class="oc-top3">
               <div class="oc-merchant">
                 ${logoHtml}
                 <div class="oc-mmeta">
@@ -182,20 +178,28 @@
                   <div class="oc-id mono">${esc(o.no)}</div>
                 </div>
               </div>
+              <div class="oc-center-amt">
+                <div class="oc-amt">${fmtINR(o.amount)}</div>
+                <span class="oc-tier">${tierLabel}</span>
+              </div>
               <div class="oc-stat">
                 <span class="oc-rate">+${o.comm_pct}%</span>
-                <div class="o-time" data-exp="${o.expires_in}" data-res="${o.res_in || 0}" data-state="${esc(o.state)}" data-pct="${o.comm_pct}">${rightTime}</div>
+                <div class="oc-comm-val">+${fmtINR(o.commission)}</div>
               </div>
             </div>
-            <div class="oc-sep"></div>
-            <div class="oc-foot">
-              <div>
-                <div class="oc-amt">${fmtINR(o.amount)}</div>
-                <div class="oc-earn">Commission <b>+${fmtINR(o.commission)}</b></div>
+
+            <div class="oc-timer-wrap">
+              <div class="oc-timer-row">
+                <span class="oc-live-lbl"><i></i> Live · Time Left</span>
+                <span class="o-time" data-exp="${o.expires_in}" data-res="${o.res_in || 0}" data-state="${esc(o.state)}" data-pct="${o.comm_pct}">${rightTime}</span>
               </div>
+              <div class="bar"><i class="${barTone}" data-life="${o.life || 240}" data-exp="${o.expires_in}" style="width:${pctWidth.toFixed(1)}%"></i></div>
+            </div>
+
+            <div class="oc-action-row">
+              <span class="oc-comm-hint">Return: <b>${fmtINR(amtNum + Number(o.commission || 0))}</b></span>
               <button type="button" class="pay-btn" data-accept="${esc(o.no)}" ${disabled}>${btnLabel}</button>
             </div>
-            <div class="bar"><i data-life="${o.life || 240}" data-exp="${o.expires_in}" style="width:${pctWidth.toFixed(1)}%"></i></div>
           </article>
         `;
       }).join('');
@@ -248,7 +252,10 @@
         if (bi) {
           const life = Number(bi.dataset.life) || 240;
           const rem = Math.max(0, Number(bi.dataset.exp) - elapsed);
-          bi.style.width = `${Math.max(0, Math.min(100, (rem / life) * 100)).toFixed(1)}%`;
+          const pct = Math.max(0, Math.min(100, (rem / life) * 100));
+          bi.style.width = `${pct.toFixed(1)}%`;
+          bi.classList.toggle('is-urgent', pct < 20);
+          bi.classList.toggle('is-mid', pct >= 20 && pct < 45);
         }
       });
     }

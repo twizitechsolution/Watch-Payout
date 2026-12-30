@@ -123,10 +123,9 @@ h3 { font-size: 0.96rem; font-weight: 700; margin: 0; }
   position: relative;
   overflow: hidden;
   background:
-    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(135deg, rgba(7, 20, 43, 0.72), rgba(29, 78, 216, 0.45)),
+    url('/assets/img/hero-fintech-bg.jpg') center/cover no-repeat,
     var(--hero-bg);
-  background-size: 32px 32px, 32px 32px, cover;
   color: #f8fafc;
   padding: 28px 26px;
   display: flex;
@@ -441,15 +440,14 @@ body.admin .bottomnav {
   overflow: hidden;
   border-radius: var(--radius-lg);
   background:
-    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(135deg, rgba(7, 20, 43, 0.72), rgba(29, 78, 216, 0.42)),
+    url('/assets/img/hero-fintech-bg.jpg') center/cover no-repeat,
     var(--hero-bg);
-  background-size: 32px 32px, 32px 32px, cover;
   color: var(--hero-text);
   box-shadow: var(--shadow-lg);
   padding: 24px 24px 22px;
   margin-bottom: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 .hero::after {
   content: "";
@@ -831,141 +829,209 @@ body.admin .bottomnav {
   font-variant-numeric: tabular-nums;
 }
 
-/* Minimalist Banking-Grade Order Cards */
+/* Dynamic High-Craft Order Cards with Live Progress Bar & Tier Styling */
 .ocard {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0;
+  gap: 14px;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: 18px;
   border: 1px solid var(--line);
-  background: var(--surface);
+  border-left: 4px solid var(--brand);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.90), rgba(246, 249, 254, 0.94)),
+    url('/assets/img/order-card-bg.jpg') center/cover no-repeat,
+    var(--surface);
   box-shadow: var(--shadow-sm);
-  padding: 16px 18px 18px;
+  padding: 16px 18px;
   transition: border-color 0.16s, box-shadow 0.16s, transform 0.14s;
 }
+[data-theme="dark"] .ocard {
+  background: var(--surface);
+}
+.ocard.tier-mid { border-left-color: #0284c7; }
+.ocard.tier-high { border-left-color: #4f46e5; }
 .ocard:hover {
   border-color: var(--brand-ring);
   box-shadow: var(--shadow);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
 }
-.ocard.is-new {
-  animation: cardFade 0.35s ease-out;
-}
+.ocard.is-new { animation: cardFade 0.4s ease-out; }
 @keyframes cardFade {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
-.ocard.taken { border-color: var(--amber-line); }
-.oc-head {
-  display: flex;
+.ocard.taken { border-left-color: var(--amber); }
+
+.oc-top3 {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
 }
 .oc-merchant {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   min-width: 0;
 }
 .oc-merchant img.av.logo,
 .oc-merchant div.av.logo {
-  width: 44px;
-  height: 44px;
-  border-radius: 11px;
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  box-shadow: 0 3px 10px rgba(10, 22, 40, 0.08);
 }
 .oc-mmeta { min-width: 0; }
 .oc-mname {
-  font-size: 0.94rem;
-  font-weight: 700;
+  font-size: 0.95rem;
+  font-weight: 800;
   color: var(--text);
-  line-height: 1.25;
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .oc-id {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   color: var(--muted);
   margin-top: 2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.oc-stat {
-  text-align: right;
-  flex-shrink: 0;
+.oc-center-amt {
+  text-align: center;
+  padding: 0 6px;
 }
+.oc-amt {
+  font-size: 1.38rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.oc-tier {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  border: 1px solid var(--brand-ring);
+}
+.tier-mid .oc-tier { background: rgba(2, 132, 199, 0.10); color: #0284c7; border-color: rgba(2, 132, 199, 0.25); }
+.tier-high .oc-tier { background: rgba(79, 70, 229, 0.10); color: #4f46e5; border-color: rgba(79, 70, 229, 0.25); }
+
+.oc-stat { text-align: right; flex-shrink: 0; }
 .oc-rate {
   display: inline-block;
   font-size: 0.74rem;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--green);
   background: var(--green-soft);
-  padding: 2px 8px;
-  border-radius: 6px;
+  padding: 3px 8px;
+  border-radius: 7px;
   font-variant-numeric: tabular-nums;
 }
-.oc-stat .o-time {
+.oc-comm-val {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--green);
   margin-top: 3px;
-  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.oc-timer-wrap {
+  background: rgba(242, 245, 251, 0.78);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 9px 12px;
+}
+[data-theme="dark"] .oc-timer-wrap {
+  background: var(--surface2);
+}
+.oc-timer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.oc-live-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
   color: var(--muted);
+}
+.oc-live-lbl i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--brand-bright);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+  animation: pulse 1.6s infinite;
+}
+.oc-timer-row .o-time {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text);
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
-.oc-sep {
-  height: 1px;
+.ocard .bar {
+  position: relative;
+  height: 8px;
+  margin: 0;
+  border-radius: 999px;
   background: var(--line);
-  margin: 14px 0;
+  overflow: hidden;
 }
-.oc-foot {
+.ocard .bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1d4ed8, #3b82f6);
+  transition: width 1s linear, background 0.3s ease;
+}
+.ocard .bar i.is-mid { background: linear-gradient(90deg, #d97706, #f59e0b); }
+.ocard .bar i.is-urgent { background: linear-gradient(90deg, #dc2626, #f87171); }
+
+.oc-action-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
-.oc-amt {
-  font-size: 1.38rem;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  line-height: 1.15;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-.oc-earn {
-  font-size: 0.77rem;
+.oc-comm-hint {
+  font-size: 0.8rem;
   color: var(--muted);
-  margin-top: 3px;
+  font-weight: 600;
 }
-.oc-earn b {
-  color: var(--green);
-  font-weight: 700;
+.oc-comm-hint b {
+  color: var(--text);
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 .ocard .pay-btn {
   width: auto;
   flex-shrink: 0;
-  padding: 10px 18px;
-  border-radius: 10px;
-  font-size: 0.82rem;
+  padding: 10px 20px;
+  border-radius: 11px;
+  font-size: 0.83rem;
   font-weight: 700;
   letter-spacing: 0.01em;
-}
-.ocard .bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 3px;
-  margin: 0;
-  border-radius: 0;
-  background: var(--line);
-}
-.ocard .bar i {
-  border-radius: 0;
-  background: var(--brand);
+  box-shadow: 0 4px 12px var(--brand-ring);
 }
 
 /* Order Marketplace Grid */
