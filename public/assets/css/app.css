@@ -794,6 +794,180 @@ body.admin .bottomnav {
 }
 .sortdd-item.on svg { opacity: 1; }
 
+.hero-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.12);
+  margin: 4px 0 16px;
+}
+.hero-metrics-clean {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+  margin-bottom: 20px;
+}
+.hero-metrics-clean .hmc {
+  padding: 0 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  min-width: 0;
+}
+.hero-metrics-clean .hmc:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.hero-metrics-clean .hmc span {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--hero-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hero-metrics-clean .hmc b {
+  display: block;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Minimalist Banking-Grade Order Cards */
+.ocard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  padding: 16px 18px 18px;
+  transition: border-color 0.16s, box-shadow 0.16s, transform 0.14s;
+}
+.ocard:hover {
+  border-color: var(--brand-ring);
+  box-shadow: var(--shadow);
+  transform: translateY(-1px);
+}
+.ocard.is-new {
+  animation: cardFade 0.35s ease-out;
+}
+@keyframes cardFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.ocard.taken { border-color: var(--amber-line); }
+.oc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.oc-merchant {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.oc-merchant img.av.logo,
+.oc-merchant div.av.logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+}
+.oc-mmeta { min-width: 0; }
+.oc-mname {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oc-id {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oc-stat {
+  text-align: right;
+  flex-shrink: 0;
+}
+.oc-rate {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--green);
+  background: var(--green-soft);
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.oc-stat .o-time {
+  margin-top: 3px;
+  font-size: 0.74rem;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.oc-sep {
+  height: 1px;
+  background: var(--line);
+  margin: 14px 0;
+}
+.oc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.oc-amt {
+  font-size: 1.38rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.oc-earn {
+  font-size: 0.77rem;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.oc-earn b {
+  color: var(--green);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ocard .pay-btn {
+  width: auto;
+  flex-shrink: 0;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.ocard .bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  margin: 0;
+  border-radius: 0;
+  background: var(--line);
+}
+.ocard .bar i {
+  border-radius: 0;
+  background: var(--brand);
+}
+
 /* Order Marketplace Grid */
 .orders {
   display: grid;
@@ -803,33 +977,6 @@ body.admin .bottomnav {
 @media (min-width: 720px) {
   .orders { grid-template-columns: repeat(2, 1fr); }
 }
-.ocard {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 14px;
-  overflow: hidden;
-  border-radius: 18px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  padding: 16px;
-  transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s;
-}
-.ocard:hover {
-  transform: translateY(-2px);
-  border-color: var(--brand-ring);
-  box-shadow: var(--shadow);
-}
-.ocard.is-new {
-  animation: cardIn 0.4s cubic-bezier(0.22, 1, 0.36, 1);
-}
-@keyframes cardIn {
-  from { opacity: 0; transform: translateY(-8px) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.ocard.taken { border-color: var(--amber-line); }
 .o-top {
   display: flex;
   align-items: flex-start;

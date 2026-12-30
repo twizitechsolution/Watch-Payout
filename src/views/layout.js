@@ -75,7 +75,7 @@ function htmlHead(title, csrfToken = '') {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/app.css?v=20">
+<link rel="stylesheet" href="/assets/css/app.css?v=22">
 <script>try{var t=localStorage.getItem('bz_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>`;
 }
@@ -118,7 +118,7 @@ function authLayout({ title, settings, body, footerExtra = '', activeTab = '' })
     </div>
   </div>
 </div>
-<script src="/assets/js/app.js?v=20"></script>
+<script src="/assets/js/app.js?v=22"></script>
 </body>
 </html>`;
 }
@@ -151,7 +151,7 @@ function appLayout({ title, settings, user, csrfToken, active = 'home', body }) 
 <nav class="bottomnav" aria-label="Main">
   ${nav.map((n) => `<a href="${n.href}" class="${active === n.key ? 'on' : ''}">${n.icon}<span>${n.label}</span></a>`).join('\n  ')}
 </nav>
-<script src="/assets/js/app.js?v=20"></script>
+<script src="/assets/js/app.js?v=22"></script>
 </body>
 </html>`;
 }
@@ -191,7 +191,7 @@ function adminLayout({ title, settings, user, csrfToken, active = 'dash', body }
 <nav class="bottomnav" aria-label="Admin">
   ${nav.map((n) => `<a href="${n.href}" class="${active === n.key ? 'on' : ''}">${n.icon}<span>${n.label}</span></a>`).join('\n  ')}
 </nav>
-<script src="/assets/js/app.js?v=20"></script>
+<script src="/assets/js/app.js?v=22"></script>
 </body>
 </html>`;
 }

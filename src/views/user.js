@@ -200,25 +200,26 @@ function homePage({ settings, user, csrfToken }) {
     body: `
       <section class="hero">
         <div class="hero-top">
-          <div class="lbl">Available balance</div>
-          <span class="hero-badge"><i></i> Secure Settlement</span>
+          <div class="lbl">Available Balance</div>
+          <span class="hero-badge"><i></i> Verified Account</span>
         </div>
         <div class="big">${fmtINR(user.available_balance)}</div>
-        <div class="hero-metrics">
-          <div class="hm"><span>Commission earned</span><b>${fmtINR(user.commission_earned)}</b></div>
-          <div class="hm"><span>On hold</span><b>${fmtINR(user.hold_balance)}</b></div>
-          <div class="hm"><span>Total deposited</span><b>${fmtINR(user.total_deposited)}</b></div>
+        <div class="hero-divider"></div>
+        <div class="hero-metrics-clean">
+          <div class="hmc"><span>Commission Earned</span><b>${fmtINR(user.commission_earned)}</b></div>
+          <div class="hmc"><span>On Hold</span><b>${fmtINR(user.hold_balance)}</b></div>
+          <div class="hmc"><span>Total Deposited</span><b>${fmtINR(user.total_deposited)}</b></div>
         </div>
         <div class="acts">
-          <a class="btn btn-primary" href="/withdraw">Withdraw</a>
-          <a class="btn" href="/wallet">Wallet</a>
+          <a class="btn btn-primary" href="/withdraw">Withdraw Funds</a>
+          <a class="btn" href="/wallet">View Wallet</a>
         </div>
       </section>
 
       <div class="live-bar">
         <div>
-          <h1>Available orders</h1>
-          <span class="live"><i></i> Live · <b id="cnt">22</b> open now</span>
+          <h1>Order Desk</h1>
+          <span class="live"><i></i> Live · <b id="cnt">22</b> Open Now</span>
         </div>
         <div class="toolbar">
           <input type="hidden" id="sort" value="">
@@ -290,11 +291,11 @@ function homePage({ settings, user, csrfToken }) {
           <div class="m-grid">
             <div class="m-grid-title">Payment Breakdown</div>
             <dl class="kv">
-              <div class="kv-row"><dt>Order amount</dt><dd id="m-amt-row">₹0</dd></div>
-              <div class="kv-row"><dt>Commission bonus</dt><dd id="m-comm" class="amt-in">+₹0</dd></div>
-              <div class="kv-row"><dt>Wallet credit (on approval)</dt><dd id="m-total" class="amt-in">₹0</dd></div>
-              <div class="kv-row"><dt>Merchant source</dt><dd id="m-src">—</dd></div>
-              <div class="kv-row"><dt>Estimated settlement</dt><dd>5–15 min after verification</dd></div>
+              <div class="kv-row"><dt>Order Amount</dt><dd id="m-amt-row">₹0</dd></div>
+              <div class="kv-row"><dt>Commission Bonus</dt><dd id="m-comm" class="amt-in">+₹0</dd></div>
+              <div class="kv-row"><dt>Total Wallet Credit</dt><dd id="m-total" class="amt-in">₹0</dd></div>
+              <div class="kv-row"><dt>Merchant Source</dt><dd id="m-src">—</dd></div>
+              <div class="kv-row"><dt>Estimated Settlement</dt><dd>5–15 Min After Verification</dd></div>
             </dl>
           </div>
 
@@ -303,17 +304,12 @@ function homePage({ settings, user, csrfToken }) {
             <p id="m-note"></p>
           </div>
 
-          <label class="chk m-chk">
-            <input id="m-agree" type="checkbox">
-            <span>I confirm paying <b id="m-amt2">₹0</b> for this reserved order and accept the <a href="/terms" target="_blank">Terms &amp; Conditions</a>.</span>
-          </label>
-
           <form id="m-form" method="post" action="/pay/start">
             <input type="hidden" name="_csrf" value="${esc(csrfToken)}">
             <input id="m-no" type="hidden" name="order_no" value="">
             <div class="m-acts">
-              <button id="m-cancel" class="btn" type="button">Cancel &amp; Release</button>
-              <button id="m-pay" class="btn btn-primary" type="submit" disabled>PROCEED TO PAY</button>
+              <button id="m-cancel" class="btn" type="button">Cancel</button>
+              <button id="m-pay" class="btn btn-primary" type="submit">Proceed to Pay</button>
             </div>
           </form>
         </div>

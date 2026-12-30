@@ -107,7 +107,6 @@
     const cntEl = document.getElementById('cnt');
     const modal = document.getElementById('payModal');
     const mAmt = document.getElementById('m-amt');
-    const mAmt2 = document.getElementById('m-amt2');
     const mAmtRow = document.getElementById('m-amt-row');
     const mReturn = document.getElementById('m-return');
     const mTotal = document.getElementById('m-total');
@@ -119,7 +118,6 @@
     const mNo = document.getElementById('m-no');
     const mNote = document.getElementById('m-note');
     const mLeft = document.getElementById('m-left');
-    const mAgree = document.getElementById('m-agree');
     const mCancel = document.getElementById('m-cancel');
     const mPay = document.getElementById('m-pay');
 
@@ -166,30 +164,38 @@
         const logoHtml = o.logo
           ? `<img class="av logo" src="${esc(o.logo)}" alt="${esc(o.source)}" loading="lazy" onerror="this.style.display='none'">`
           : `<div class="av logo" style="background:${esc(o.bg_color || '#151b25')};color:${esc(o.color || '#ffffff')}">${esc(o.short_label || o.source.slice(0, 2).toUpperCase())}</div>`;
-        let rightTime = `Exp ${fmtTime(rem)}`;
-        if (o.state === 'mine') rightTime = `Yours ${fmtTime(Math.max(0, (o.res_in || 0) - elapsed))}`;
+        btnLabel = 'Accept Order';
+        if (o.state === 'mine') btnLabel = 'Continue';
+        else if (o.state === 'taken') btnLabel = 'Reserved';
+        else if (o.state === 'sold') btnLabel = 'Completed';
+        let rightTime = fmtTime(rem);
+        if (o.state === 'mine') rightTime = `Yours · ${fmtTime(Math.max(0, (o.res_in || 0) - elapsed))}`;
         else if (o.state === 'taken') rightTime = 'Reserved';
-        else if (o.state === 'sold') rightTime = 'Sold out';
+        else if (o.state === 'sold') rightTime = 'Closed';
         return `
           <article class="ocard ${cls}" data-no="${esc(o.no)}">
-            <div class="o-top">
-              <div class="o-left">
+            <div class="oc-head">
+              <div class="oc-merchant">
                 ${logoHtml}
-                <div>
-                  <div class="o-amt">${fmtINR(o.amount)}</div>
-                  <div class="o-bonus">+${fmtINR(o.commission)} commission</div>
-                  <div class="o-meta">Order from <span class="src">${esc(o.source)}</span></div>
+                <div class="oc-mmeta">
+                  <div class="oc-mname">${esc(o.source)}</div>
+                  <div class="oc-id mono">${esc(o.no)}</div>
                 </div>
               </div>
-              <div class="o-right">
-                <span class="o-pct">${o.comm_pct}%</span>
+              <div class="oc-stat">
+                <span class="oc-rate">+${o.comm_pct}%</span>
                 <div class="o-time" data-exp="${o.expires_in}" data-res="${o.res_in || 0}" data-state="${esc(o.state)}" data-pct="${o.comm_pct}">${rightTime}</div>
               </div>
             </div>
-            <div>
-              <div class="bar"><i data-life="${o.life || 240}" data-exp="${o.expires_in}" style="width:${pctWidth.toFixed(1)}%"></i></div>
+            <div class="oc-sep"></div>
+            <div class="oc-foot">
+              <div>
+                <div class="oc-amt">${fmtINR(o.amount)}</div>
+                <div class="oc-earn">Commission <b>+${fmtINR(o.commission)}</b></div>
+              </div>
               <button type="button" class="pay-btn" data-accept="${esc(o.no)}" ${disabled}>${btnLabel}</button>
             </div>
+            <div class="bar"><i data-life="${o.life || 240}" data-exp="${o.expires_in}" style="width:${pctWidth.toFixed(1)}%"></i></div>
           </article>
         `;
       }).join('');
@@ -233,10 +239,10 @@
           const pct = te.dataset.pct;
           if (st === 'available') {
             const rem = Math.max(0, Number(te.dataset.exp) - elapsed);
-            te.textContent = `Exp ${fmtTime(rem)}`;
+            te.textContent = fmtTime(rem);
           } else if (st === 'mine') {
             const rem = Math.max(0, Number(te.dataset.res) - elapsed);
-            te.textContent = `Yours ${fmtTime(rem)}`;
+            te.textContent = `Yours · ${fmtTime(rem)}`;
           }
         }
         if (bi) {
@@ -272,7 +278,6 @@
         const totalCredit = Number(o.amount) + Number(o.commission);
         activeOrderNo = o.no;
         if (mAmt) mAmt.textContent = fmtINR(o.amount);
-        if (mAmt2) mAmt2.textContent = fmtINR(o.amount);
         if (mAmtRow) mAmtRow.textContent = fmtINR(o.amount);
         if (mReturn) mReturn.textContent = fmtINR(totalCredit);
         if (mTotal) mTotal.textContent = fmtINR(totalCredit);
@@ -290,8 +295,7 @@
             ? 'Payments are automatically verified after you submit your UTR reference, and both your deposit and commission are credited straight to your wallet.'
             : 'After you complete the UPI transfer and submit your UTR reference, our verification team reviews it and credits both your deposit and commission directly to your wallet.';
         }
-        if (mAgree) mAgree.checked = false;
-        if (mPay) mPay.disabled = true;
+        if (mPay) mPay.disabled = false;
 
         modalResEndsAt = Date.now() + (o.res_in || 180) * 1000;
         if (mLeft) mLeft.textContent = fmtTime(o.res_in || 180);
@@ -317,12 +321,6 @@
       if (!btn || btn.disabled) return;
       openOrderModal(btn.getAttribute('data-accept'));
     });
-
-    if (mAgree && mPay) {
-      mAgree.addEventListener('change', () => {
-        mPay.disabled = !mAgree.checked;
-      });
-    }
 
     if (mCancel) {
       mCancel.addEventListener('click', async () => {
